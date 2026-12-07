@@ -3,16 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#172c26">
+<meta name="theme-color" content="#E5E8CE">
 <title>Bolkar Fit · Blouse fittings</title>
+<link rel="stylesheet" href="./fonts.css">
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./app.mjs"></script>
 </head>
 <body>
-<header><div class="wrap masthead"><div><strong>Bolkar Fit</strong><span data-copy="notebook">Fitting notebook</span></div><button id="sound" type="button" aria-pressed="true">Sound on</button></div></header>
+<div class="backdrop" aria-hidden="true">
+<!-- scissors -->
+<svg class="tool tool-scissors" viewBox="0 0 160 160"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M70 82 C 92 60, 118 36, 150 14 C 132 40, 104 66, 78 90 Z"/>
+<path d="M74 78 C 100 80, 126 86, 154 98 C 124 96, 98 92, 70 88 Z"/>
+<circle cx="72" cy="84" r="3.2"/>
+<path d="M70 84 L 52 102"/><path d="M76 90 L 66 114"/>
+<circle cx="40" cy="114" r="16"/><circle cx="62" cy="130" r="16"/>
+</g></svg>
+<!-- measuring tape coil with ribbon -->
+<svg class="tool tool-tape" viewBox="0 0 320 160"><g fill="none" stroke-linecap="round">
+<circle cx="70" cy="80" r="52"/><circle cx="70" cy="80" r="40" stroke-dasharray="2 7"/><circle cx="70" cy="80" r="10"/>
+<path d="M118 62 C 170 40, 210 110, 260 92 S 300 60, 316 70"/>
+<path d="M120 80 C 172 58, 212 128, 262 110 S 302 78, 316 88"/>
+<path class="ticks" d="M119 71 C 171 49, 211 119, 261 101 S 301 69, 316 79"/>
+</g></svg>
+<!-- straight ruler / scale -->
+<svg class="tool tool-ruler" viewBox="0 0 300 60"><g fill="none" stroke-linecap="butt">
+<rect x="4" y="12" width="292" height="40" rx="5"/>
+<line class="tick-s" x1="14" y1="17" x2="290" y2="17"/>
+<line class="tick-l" x1="14" y1="20" x2="290" y2="20"/>
+<circle cx="276" cy="38" r="4"/>
+</g></svg>
+<!-- thread spool with needle -->
+<svg class="tool tool-spool" viewBox="0 0 180 160"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<rect x="24" y="22" width="64" height="12" rx="4"/><rect x="24" y="118" width="64" height="12" rx="4"/>
+<path d="M34 34 V118 M78 34 V118"/>
+<path d="M34 46 H78 M34 58 H78 M34 70 H78 M34 82 H78 M34 94 H78 M34 106 H78" stroke-dasharray="1 0"/>
+<path d="M78 60 C 110 56, 112 100, 140 92 S 160 50, 150 30"/>
+<path d="M136 150 L 168 18"/><ellipse cx="166" cy="26" rx="2" ry="5" transform="rotate(14 166 26)"/>
+</g></svg>
+</div>
+<header class="masthead-bar">
+<div class="wrap masthead">
+<div class="brand">
+<svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#789575"/><path d="M11 29 27.5 12.5" stroke="#F6F7EC" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="27" cy="13" rx="1.6" ry="3.2" transform="rotate(45 27 13)" fill="none" stroke="#F6F7EC" stroke-width="1.6"/><path d="M28 13c6 5-1 13-8 9s-9 2-6 6" fill="none" stroke="#E5E8CE" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2.2 2.4"/></svg>
+<div><strong>Bolkar Fit</strong><span data-copy="notebook">Fitting notebook</span></div>
+</div>
+<button id="sound" class="pill" type="button" aria-pressed="true">Sound on</button>
+</div>
+</header>
 <main class="wrap">
+<section class="intro">
+<div>
 <div class="language-switch" role="group" aria-label="Language"><span id="language-label"></span><button type="button" data-lang="en" lang="en">English</button><button type="button" data-lang="te" lang="te">తెలుగు</button><button type="button" data-lang="hi" lang="hi">हिन्दी</button></div>
-<section class="intro"><div><h1 data-copy="title">Blouse fitting</h1><p data-copy="intro">Speak the measurements as you take them.</p></div><button type="button" id="new" data-copy="new">New fitting</button></section>
+<h1 data-copy="title">Blouse fitting</h1>
+<p class="lede" data-copy="intro">Speak the measurements as you take them.</p>
+</div>
+<button type="button" id="new" class="primary big" data-copy="new">New fitting</button>
+</section>
 <details class="panel guide" open>
 <summary data-copy="guide">How to use</summary>
 <ol class="guide-steps">
@@ -25,25 +72,44 @@
 <div class="workspace">
 <section class="panel voice" aria-labelledby="voice-title">
 <h2 id="voice-title" data-copy="voice">Voice entry</h2>
-<p data-copy="voiceHelp">Start Wispr Flow with this field focused. Your dictation is processed automatically.</p>
-<p class="lookup-help" data-copy="lookupHelp"></p>
-<p class="lookup-help" data-copy="reuseHelp"></p>
+<p class="muted" data-copy="voiceHelp">Start Wispr Flow with this field focused. Your dictation is processed automatically.</p>
 <form id="form">
-<label for="transcript" data-copy="dictation">Dictation</label>
-<input id="transcript" type="text" autocomplete="off" placeholder="భుజం పద్నాలుగున్నర, నడుము ముప్పై">
+<label for="transcript"><span class="live-dot" aria-hidden="true"></span><span data-copy="dictation">Dictation</span><kbd class="hint" aria-hidden="true">/</kbd></label>
+<input id="transcript" type="text" autocomplete="off" placeholder="">
 <button id="process" data-copy="process" class="primary">Process dictation</button>
 </form>
-<button id="save" type="button" hidden>Save fitting</button>
-<div class="reply"><strong data-copy="assistant">Fitting assistant</strong><p id="reply" role="status" aria-live="polite">Start a fitting to take measurements.</p><button id="replay" data-copy="replay" type="button" hidden>Hear reply</button></div>
+<div class="reply"><strong data-copy="assistant">Fitting assistant</strong><p id="reply" role="status" aria-live="polite">Start a fitting to take measurements.</p><button id="replay" class="pill" data-copy="replay" type="button" hidden>Hear reply</button></div>
+<button id="save" class="primary big" type="button" hidden>Save fitting</button>
+<details class="tips">
+<summary data-copy="lookupTitle">Returning customers</summary>
+<p class="lookup-help" data-copy="lookupHelp"></p>
+<p class="lookup-help" data-copy="reuseHelp"></p>
+</details>
 </section>
 <section class="panel card" aria-labelledby="card-title">
-<div class="cardhead"><h2 id="card-title" data-copy="card">Measurement card</h2><span id="badge">No fitting</span></div>
-<p id="customer"></p><p id="progress">0 of 5 measurements</p>
-<progress id="meter" max="5" value="0" aria-label="Measurements recorded"></progress>
+<div class="tape" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span><span>24</span></div>
+<div class="card-body">
+<div class="cardhead"><h2 id="card-title" data-copy="card">Measurement card</h2><span id="badge" class="tag">No fitting</span></div>
+<div class="card-top">
+<div class="card-who">
+<p id="customer"></p>
+<div class="meter-row"><progress id="meter" max="5" value="0" aria-label="Measurements recorded"></progress><p id="progress">0 of 5 measurements</p></div>
+</div>
+<svg id="blouse" class="blouse" viewBox="0 0 120 108" aria-hidden="true">
+<path class="b-body" d="M45 14 L28 20 L10 48 L24 54 L32 38 Q36 62 36 72 L34 100 L86 100 L84 72 Q84 62 88 38 L96 54 L110 48 L92 20 L75 14 Q60 36 45 14 Z"/>
+<g class="m-line" data-field="shoulder"><line x1="28" y1="7" x2="92" y2="7"/><circle cx="28" cy="7" r="2"/><circle cx="92" cy="7" r="2"/></g>
+<g class="m-line" data-field="bust"><line x1="33" y1="47" x2="87" y2="47"/><circle cx="33" cy="47" r="2"/><circle cx="87" cy="47" r="2"/></g>
+<g class="m-line" data-field="waist"><line x1="36" y1="74" x2="84" y2="74"/><circle cx="36" cy="74" r="2"/><circle cx="84" cy="74" r="2"/></g>
+<g class="m-line" data-field="sleeve"><line x1="22" y1="15" x2="4" y2="43"/><circle cx="22" cy="15" r="2"/><circle cx="4" cy="43" r="2"/></g>
+<g class="m-line" data-field="length"><line x1="60" y1="28" x2="60" y2="100"/><circle cx="60" cy="28" r="2"/><circle cx="60" cy="100" r="2"/></g>
+</svg>
+</div>
 <dl id="measurements"></dl>
+</div>
 </section>
 </div>
-<section class="panel history" id="history-panel" aria-labelledby="history-title"><h2 id="history-title" data-copy="history">Saved fittings</h2><button id="clear-lookup" type="button" data-copy="clearLookup" hidden>Show all fittings</button><div id="history"></div></section>
+<section class="panel history" id="history-panel" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title"><span data-copy="history">Saved fittings</span> <span id="history-count" class="count"></span></h2><button id="clear-lookup" class="pill" type="button" data-copy="clearLookup" hidden>Show all fittings</button></div><div id="history"></div></section>
 </main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span class="toast-check" aria-hidden="true"></span><span id="toast-text"></span></div>
 </body>
 </html>

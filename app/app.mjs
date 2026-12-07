@@ -15,6 +15,8 @@ let lookup;
 let selectedSavedId;
 let pendingReuse;
 let storageAvailable = true;
+let lastRender = { id: undefined, values: {} };
+let justSavedId;
 let state = { active: null, saved: [], sound: canSpeak };
 
 try {
@@ -93,17 +95,62 @@ function say(reply) {
   speechEngine.speak(utterance);
 }
 
-function makeRows(values) {
+// marks: { fresh: Set of field ids just changed, next: id, ask: pending question about a field }
+function makeRows(values, marks = {}) {
   return fields.map(field => {
     const row = document.createElement("div");
-    row.className = "measurement";
+    const known = values[field.id] !== undefined;
+    row.className = known ? "measurement is-set" : "measurement";
     const name = document.createElement("dt");
     name.textContent = fieldText(field, lang);
     const value = document.createElement("dd");
-    value.textContent = values[field.id] === undefined ? t("pending") : `${values[field.id]} ${t("unit")}`;
+    value.textContent = known ? `${values[field.id]} ${t("unit")}` : t("pending");
+    if (marks.fresh?.has(field.id)) row.classList.add("is-fresh");
+    if (marks.next === field.id) {
+      row.classList.add("is-next");
+      value.textContent = t("nextUp");
+    }
+    if (marks.ask?.id === field.id) {
+      row.classList.add("is-ask");
+      value.textContent = marks.ask.type === "replace"
+        ? `${values[field.id]} → ${marks.ask.value} ${t("unit")}?`
+        : t("askValue");
+    }
+    if (marks.diagram) {
+      row.dataset.field = field.id;
+      row.addEventListener("mouseenter", () => highlightLine(field.id, true));
+      row.addEventListener("mouseleave", () => highlightLine(field.id, false));
+    }
     row.append(name, value);
     return row;
   });
+}
+
+function highlightLine(id, on) {
+  document.querySelector(`#blouse [data-field="${id}"]`)?.classList.toggle("is-hover", on);
+}
+
+function paintDiagram(values, marks) {
+  document.querySelectorAll("#blouse [data-field]").forEach(line => {
+    const id = line.dataset.field;
+    line.classList.toggle("is-set", values[id] !== undefined);
+    line.classList.toggle("is-next", marks.next === id);
+    line.classList.toggle("is-ask", marks.ask?.id === id);
+    line.classList.toggle("is-fresh", Boolean(marks.fresh?.has(id)));
+  });
+}
+
+let toastTimer;
+function showToast(text) {
+  const toast = byId("toast");
+  byId("toast-text").textContent = text;
+  toast.hidden = false;
+  toast.classList.remove("is-out");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.add("is-out");
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 300);
+  }, 2800);
 }
 
 function renderHistory() {
@@ -117,11 +164,23 @@ function renderHistory() {
     history.append(empty);
     return;
   }
+  byId("history-count").textContent = state.saved.length ? String(state.saved.length) : "";
   records.forEach((fitting, index) => {
     const entry = document.createElement("details");
     const heading = document.createElement("summary");
-    heading.textContent = [fitting.customer, new Date(fitting.savedAt).toLocaleString(`${lang}-IN`)].filter(Boolean).join(" · ");
-    if (lookup?.choosing) heading.textContent = `${index + 1}. ${heading.textContent}`;
+    const initial = document.createElement("span");
+    initial.className = "initial";
+    initial.setAttribute("aria-hidden", "true");
+    initial.textContent = Array.from(fitting.customer?.trim() || "?")[0].toLocaleUpperCase();
+    if (fitting.id === justSavedId) entry.classList.add("is-fresh");
+    heading.append(initial);
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = (lookup?.choosing ? `${index + 1}. ` : "") + (fitting.customer || "—");
+    const when = document.createElement("time");
+    when.dateTime = fitting.savedAt;
+    when.textContent = new Date(fitting.savedAt).toLocaleString(`${lang}-IN`, { dateStyle: "medium", timeStyle: "short" });
+    heading.append(who, when);
     entry.open = selectedSavedId === fitting.id;
     heading.addEventListener("click", () => {
       if (!entry.open) selectedSavedId = fitting.id;
@@ -141,6 +200,7 @@ function renderHistory() {
     entry.append(heading, list, reuse);
     history.append(entry);
   });
+  justSavedId = undefined;
 }
 
 function openLookupRecord(record) {
@@ -227,12 +287,25 @@ function render() {
   const values = active?.values ?? {};
   const count = fields.filter(field => values[field.id] !== undefined).length;
   byId("badge").textContent = t(active?.savedAt ? "saved" : active ? "progress" : "empty");
+  byId("badge").dataset.state = active?.savedAt ? "saved" : active ? "progress" : "empty";
+  // Which rows changed since the last render of this same fitting?
+  const fresh = new Set(active && active.id === lastRender.id
+    ? fields.filter(field => values[field.id] !== undefined && values[field.id] !== lastRender.values[field.id]).map(field => field.id)
+    : []);
+  lastRender = { id: active?.id, values: { ...values } };
+  const pending = active?.pending;
+  const ask = pending && (pending.type === "replace" || pending.type === "value") ? pending : undefined;
+  const open = active && !active.savedAt;
+  const next = open && !ask ? fields.find(field => values[field.id] === undefined)?.id : undefined;
+  const marks = { fresh, next, ask, diagram: true };
+  paintDiagram(values, marks);
+  byId("customer").classList.toggle("is-placeholder", !active?.customer);
   const total = fields.length;
   const progress = { en: `${count} of ${total} measurements`, te: `${total} కొలతల్లో ${count} నమోదు అయ్యాయి`, hi: `${total} में से ${count} नाप दर्ज` };
   byId("progress").textContent = progress[lang];
   byId("meter").setAttribute("aria-label", progress[lang]);
   byId("meter").value = count;
-  byId("measurements").replaceChildren(...makeRows(values));
+  byId("measurements").replaceChildren(...makeRows(values, marks));
   const save = byId("save");
   save.hidden = !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
   save.textContent = t(active?.pending?.type === "save" ? "confirm" : "save");
@@ -327,6 +400,8 @@ function submitTurn(transcript) {
       state.saved.unshift(active);
       lookup = undefined;
       selectedSavedId = active.id;
+      justSavedId = active.id;
+      showToast([t("savedToast"), active.customer].filter(Boolean).join(" · "));
     }
     persist();
   }
@@ -363,6 +438,27 @@ document.querySelectorAll("[data-lang]").forEach(button => {
     render();
     showReply(lastReply);
   });
+});
+
+// "/" jumps to the dictation field from anywhere; Esc clears it.
+document.addEventListener("keydown", event => {
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest?.("input, textarea, [contenteditable]")) return;
+  event.preventDefault();
+  input.focus();
+});
+input.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !input.value) return;
+  clearTimeout(autoSubmitTimer);
+  input.value = "";
+});
+
+// Remember whether the how-to guide was closed; first-time users see it open.
+const guide = document.querySelector(".guide");
+guide.open = state.guideOpen ?? !state.saved.length;
+guide.addEventListener("toggle", () => {
+  state.guideOpen = guide.open;
+  persist();
 });
 
 lastReply = state.active?.pending?.reply;

@@ -13,6 +13,7 @@ from piper import PiperVoice
 ROOT = Path(__file__).resolve().parent
 MODELS = {"te": "te_IN-maya-medium", "hi": "hi_IN-pratham-medium"}
 mimetypes.add_type("application/javascript", ".mjs")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
 class FittingServer(ThreadingHTTPServer):
