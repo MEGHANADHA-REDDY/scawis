@@ -1,10 +1,12 @@
 # Bolkar Fit
 
-A voice-first blouse fitting notebook for independent tailors. Speak the customer’s name and measurements in **Telugu, Hindi, or English**, review the read-back, correct a value, and save the fitting. Wispr Flow provides dictation.
+Bolkar Fit is a voice-first blouse fitting notebook for independent tailors. A tailor can call out measurements while holding the tape, hear the values back, and save a dated card under the customer's name. When the customer returns, the tailor can find the old card by voice and use it for a new order.
 
-## Judges — start here
+Bolkar Fit was built for **India Runs on Voice** in the **Livelihoods and small business** track. It supports **English, Telugu, and Hindi**.
 
-Clone this public repository and run the following from the **repository root**. Start Docker Desktop or Docker Engine first. Docker Compose v2 is required.
+## Run the app
+
+Start Docker Desktop or Docker Engine with Docker Compose v2. Open a terminal and run:
 
 ```sh
 git clone https://github.com/MEGHANADHA-REDDY/scawis.git
@@ -12,63 +14,77 @@ cd scawis
 docker compose up --build -d --wait
 ```
 
-**Open [http://localhost:8080](http://localhost:8080/) on the machine running Docker.** Compose publishes **port 8080** with the mapping `8080:8080`. The page should show the **Bolkar Fit** fitting screen and language switch.
+Open **[http://localhost:8080](http://localhost:8080/)** on the computer running Docker. The page should display **Bolkar Fit** and the language switch. Compose maps host port **8080** to container port **8080**.
 
-- **No API keys, secrets, environment variables, or `.env` file are required.** There is no `.env.example` because the app requires no environment setup.
-- The first build needs internet access to download the base image, dependencies, and two public Piper voice models.
-- **Use Wispr Flow for the voice demo.** Install and sign in to Flow, then follow the sample fitting below. Flow transcribes each spoken turn and Bolkar Fit processes it automatically.
-- Run `docker compose ps` to confirm the `app` service is **healthy** and publishes `8080->8080/tcp`. Run `docker compose down` to stop it.
+- **No API keys or `.env` file are needed.** The first build needs internet access to download the Python image, dependencies, and two public Piper voice models.
+- Run `docker compose ps` from the repo root to check that the app is **healthy** and that port **8080** is published.
+- If you already cloned the repo, run `git pull --ff-only` before rebuilding with the command above.
+- Run `docker compose down` to stop the app.
 
-## Verify a complete fitting
+## Set up Wispr Flow
 
-**For a quick review, select English** in both Bolkar Fit and Wispr Flow. If you prefer Telugu or Hindi, select that language in both apps and use the matching column below. With sound on, start a new fitting. Dictate one row at a time, stop Wispr Flow, and wait for the app’s reply.
+1. Install and sign in to **Wispr Flow** on the device you will use for dictation.
+2. Select the same language in **Bolkar Fit** and **Wispr Flow**. The app's switch changes its interface and replies. Wispr Flow's setting controls transcription.
+3. Turn on sound, select the **Dictation** field, and use Wispr Flow's start and stop controls for each turn. Bolkar Fit processes the text automatically after Flow inserts it.
+4. Let the app finish speaking before the next turn. Tap **Hear reply** to replay a prompt.
 
-| Step | English | తెలుగు | हिन्दी | What to check |
-| --- | --- | --- | --- | --- |
-| 1 | Customer name Anita. | కస్టమర్ పేరు అనిత. | नाम अनीता। | The customer name appears on the card. |
-| 2 | Shoulder sixteen, bust thirty-six, waist thirty, sleeve ten, blouse length fifteen. | భుజం పదహారు, ఛాతీ ముప్పై ఆరు, నడుము ముప్పై, చేతి పొడవు పది, బ్లౌజ్ పొడవు పదిహేను. | कंधा सोलह, छाती छत्तीस, कमर तीस, बाजू की लंबाई दस, ब्लाउज़ की लंबाई पंद्रह। | The card shows **16, 36, 30, 10, 15 inches**. The app reads back the values in the selected language. |
-| 3 | Sleeve nine and a half. | చేతి పొడవు తొమ్మిదిన్నర. | बाजू की लंबाई साढ़े नौ। | The app asks whether to change the sleeve from 10 to 9.5 inches. |
-| 4 | Yes. | అవును. | हाँ। | Sleeve changes to **9.5 inches**. |
-| 5 | Done. | అయిపోయింది. | हो गया। | The app asks whether to save the named fitting. |
-| 6 | Yes. | అవును. | हाँ। | The card appears under saved fittings. Refresh the same page to check that it persists. |
+The **same Dictation field** handles measurements, confirmations, lookup, and reuse. You can search for a saved fitting without starting a new one.
 
-Use **Hear reply**, **జవాబు వినండి**, or **जवाब सुनें** to replay the latest prompt.
+## Try the complete workflow
 
-## Use Wispr Flow
+Pick one language and use its column throughout. Dictate one row at a time, stop Flow, and wait for the reply. Use the customer name as it appears on the saved card.
 
-Choose the same language in Bolkar Fit and in **Wispr Flow’s language settings**. Start a fitting, focus the dictation field, and use Flow’s own start and stop controls. When you stop, Flow inserts the transcript and the app processes it automatically.
+### Record a fitting
 
-You can speak directly with conversation between measurements. Try **“Can you lift your arm? Sleeve thirteen inches. Please stand straight. Waist thirty inches.”** When Flow sends the transcript, the card should show sleeve **13 in** and waist **30 in**.
+Click **New fitting**. In Telugu it appears as **కొత్త ఫిట్టింగ్** and in Hindi as **नई फिटिंग**.
 
-- **Correct yourself in the same turn:** “Sleeve thirteen, actually twelve and a half” proposes **12.5 in**. Changing an existing value still requires confirmation.
-- **Give two possible values:** “Sleeve twelve or thirteen inches, waist thirty” captures waist and asks which sleeve value to use. Reply “Thirteen.”
-- **Mark a measurement if the shop is busy:** “Note this,” “కొలత రాయి,” and “नोट करो” are available when you want to mark each measurement.
+| English | తెలుగు | हिन्दी | What happens |
+| --- | --- | --- | --- |
+| Customer name Anita. | కస్టమర్ పేరు అనిత. | नाम अनीता। | The customer's name appears on the draft. |
+| Shoulder sixteen, bust thirty-six, waist thirty, sleeve ten. | భుజం పదహారు, ఛాతీ ముప్పై ఆరు, నడుము ముప్పై, చేతి పొడవు పది. | कंधा सोलह, छाती छत्तीस, कमर तीस, बाजू की लंबाई दस। | Four fields fill automatically and the app reads back the values in inches. |
+| Done. | అయిపోయింది. | हो गया। | The app tells you blouse length is still needed. |
+| Blouse length fifteen. | బ్లౌజ్ పొడవు పదిహేను. | ब्लाउज़ की लंबाई पंद्रह। | The fifth field fills in. |
+| Done. | అయిపోయింది. | हो गया। | The app asks whether to save the fitting. |
+| Yes. | అవును. | हाँ। | A dated card appears under **Saved fittings**. |
 
-Review the read-back before saving. The app sees a transcript, so it can still need clarification when people discuss previous measurements or talk over one another.
+### Find and reuse the fitting
 
-### Find a returning customer's fitting
+| English | తెలుగు | हिन्दी | What happens |
+| --- | --- | --- | --- |
+| Show Anita’s fitting. | అనిత ఫిట్టింగ్ చూపించండి. | अनीता की फिटिंग दिखाइए। | The saved card opens. If there are several matches, choose a numbered card by date, for example **“Option two”**, **“ఎంపిక రెండు”**, or **“विकल्प दो”**. |
+| Use this fitting for a new blouse. | ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి. | ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें। | The app copies the customer name and measurements into a new draft. If another draft is in progress, it asks before replacing it. |
+| Sleeve eleven inches. | చేతి పొడవు పదకొండు అంగుళాలు. | बाजू की लंबाई ग्यारह इंच। | The app asks whether to change the sleeve from **10** to **11 inches**. |
+| Yes. | అవును. | हाँ। | The new draft shows **11 inches**. |
+| Done. | అయిపోయింది. | हो गया। | The app asks whether to save the new fitting. |
+| Yes. | అవును. | हाँ। | The saved list now has both dated cards. The original sleeve is **10 in** and the new one is **11 in**. |
 
-Use the same dictation field, even between fittings. Say **“Show Anita’s fitting,” “అనిత ఫిట్టింగ్ చూపించండి,”** or **“अनीता की फिटिंग दिखाइए।”** If there are several matches, the app lists their dates under **Saved fittings**. Say **“Option two”** (or **“ఎంపిక రెండు”** or **“विकल्प दो”**) to open the second card. Say **“Show Anita’s last fitting”** to open her newest card directly. Your current draft stays available.
+Say **“Show Anita’s last fitting”** to open the newest fitting directly. If a partial name matches different customers, the app still asks which record you want. If there is no match, it tells you and keeps your current draft. You can also open a card by tapping it and select **Use for a new blouse**.
 
-### Reuse a saved fitting for a new blouse
+### Try real fitting conversation
 
-Open the saved card you want, then use the same dictation field:
+- **Speak naturally:** “Can you lift your arm? Sleeve thirteen inches. Please stand straight. Waist thirty inches.” The app puts **13 in** in sleeve and **30 in** in waist.
+- **Correct yourself in one turn:** “Sleeve thirteen, actually twelve and a half” proposes **12.5 in**. If you are changing a value already on the card, the app asks for confirmation.
+- **Resolve an unclear value:** “Sleeve twelve or thirteen inches, waist thirty” records the waist and asks which sleeve value to use. Reply **“Thirteen.”**
+- **Mark a measurement if needed:** In a busy conversation, say **“Note this,” “కొలత రాయి,”** or **“नोट करो”** before each value you want to capture.
 
-- **English:** “Use this fitting for a new blouse.”
-- **Telugu:** “ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి.”
-- **Hindi:** “ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें।”
+Run these examples in a fresh draft to see the capture behavior. Listen to the read-back before saving. The app interprets text from Wispr Flow. Overlapping speech or discussion of an old measurement can still produce a transcript that needs clarification.
 
-You can also use the **Use for a new blouse** button on the saved card. If a fitting is already in progress, confirm before replacing that unsaved draft. The app copies the customer name and measurements into a new draft. Change the values you need, then save. The original and new fitting stay available as two dated cards.
+## How the pieces fit together
 
-## Open on a phone
+| Component | Role |
+| --- | --- |
+| **Wispr Flow** | Turns what the tailor says into text in the dictation field. |
+| **Browser app** | Interprets measurement names, numbers, corrections, lookup commands, and confirmations. Stores drafts and saved cards in browser storage. |
+| **Python server** | Serves the web app and generates Hindi and Telugu audio with [Piper](https://github.com/OHF-Voice/piper1-gpl), using [Pratham](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/pratham/medium) and [Maya](https://huggingface.co/rhasspy/piper-voices/tree/main/te/te_IN/maya/medium). English replies use browser speech synthesis. |
+| **Docker Compose** | Builds and serves the app and speech service together on port 8080. |
 
-Connect the phone and the Docker computer to the same trusted Wi-Fi. Find the computer’s Wi-Fi IPv4 address using `ipconfig` on Windows or network settings on macOS/Linux. Open `http://<computer-ip>:8080` on the phone, for example `http://192.168.1.42:8080`. Keep Docker running. If it works on the computer but not the phone, check the host firewall and whether the Wi-Fi blocks connections between devices.
+Saved fittings stay in the browser on the **same device, browser profile, and site address**. They do not sync across devices. Keep the same URL while testing persistence, because `localhost`, `127.0.0.1`, and another port each use separate browser storage.
 
-The GitHub URL is for source code. The app URL is available on the machine running it, or over the local network as described above.
+## Other ways to run
 
-## Run locally without Docker
+**On a phone:** Connect the phone and Docker computer to the same trusted Wi-Fi. Use `ipconfig` on Windows or network settings on macOS/Linux to find the computer's Wi-Fi IPv4 address. On the phone, open `http://<computer-ip>:8080`. If the computer can open it and the phone cannot, check the firewall and Wi-Fi device isolation.
 
-From the repository root on Windows, with Python installed:
+**Without Docker on Windows:** From the repo root, with Python installed:
 
 ```powershell
 python -m venv .venv
@@ -78,19 +94,16 @@ New-Item -ItemType Directory -Force voices | Out-Null
 .\.venv\Scripts\python.exe server.py
 ```
 
-Keep PowerShell open and visit [http://127.0.0.1:8080](http://127.0.0.1:8080/). Press **Ctrl+C** to stop. The environment and model setup is one-time.
-
-## Dependencies and storage
-
-- Wispr Flow provides speech-to-text. Browser JavaScript interprets the transcript and manages the fitting.
-- The Python server serves the app and uses [Piper](https://github.com/OHF-Voice/piper1-gpl) for local neural read-back in Telugu ([Maya](https://huggingface.co/rhasspy/piper-voices/tree/main/te/te_IN/maya/medium)) and Hindi ([Pratham](https://huggingface.co/rhasspy/piper-voices/tree/main/hi/hi_IN/pratham/medium)). English playback uses the browser’s voice. Written replies remain available if audio fails.
-- Fittings stay in browser storage on the current device and site address. Different addresses or ports have separate storage.
+Keep the terminal open and visit [http://127.0.0.1:8080](http://127.0.0.1:8080/). Press **Ctrl+C** to stop. After the first setup, only the final command is needed to restart it.
 
 ## Troubleshooting
 
-- **“No configuration file provided”** — change into the cloned `scawis` directory before running Compose.
-- **Docker API or daemon error** — start Docker Desktop or Docker Engine and retry.
-- **Port 8080 is in use** — stop the other local preview, then rerun Compose. For personal testing, you can change the mapping to `8081:8080` and open `http://localhost:8081`.
-- **Page unavailable** — run `docker compose ps` and `docker compose logs app` from the repo root.
-- **Checking transcript handling** — if you are troubleshooting a dictation issue, paste the exact transcript into the dictation field and compare the result.
-- **Silent reply** — turn sound on and tap **Hear reply**. Browsers can require a tap before allowing playback.
+| If you see this | Check this |
+| --- | --- |
+| `no configuration file provided` | Run Compose from the `scawis` folder that contains `docker-compose.yml`. |
+| Docker daemon or API error | Start Docker Desktop or Docker Engine and retry. |
+| Port 8080 already in use | Stop the other preview or container on port 8080 and retry. |
+| Page unavailable | Run `docker compose ps` and `docker compose logs app` from the repo root. |
+| Dictation does not update the card | Focus **Dictation**, match the language in Flow, and stop dictation so Flow inserts its text. To isolate the parser during troubleshooting, paste the exact transcript. |
+| Saved fitting cannot be found | Check the exact customer name and use the same browser and URL where it was saved. |
+| Reply is silent | Turn sound on and tap **Hear reply**. Browsers may require a tap before playing audio. The written prompt is also shown. |
