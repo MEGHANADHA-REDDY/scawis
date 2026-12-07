@@ -25,7 +25,7 @@ docker compose up --build -d --wait
 
 | Step | English | తెలుగు | हिन्दी | What to check |
 | --- | --- | --- | --- | --- |
-| 1 | Customer name Anita. | కస్టమర్ పేరు అనిత. | ग्राहक का नाम अनीता। | The customer name appears on the card. |
+| 1 | Customer name Anita. | కస్టమర్ పేరు అనిత. | नाम अनीता। | The customer name appears on the card. |
 | 2 | Shoulder sixteen, bust thirty-six, waist thirty, sleeve ten, blouse length fifteen. | భుజం పదహారు, ఛాతీ ముప్పై ఆరు, నడుము ముప్పై, చేతి పొడవు పది, బ్లౌజ్ పొడవు పదిహేను. | कंधा सोलह, छाती छत्तीस, कमर तीस, बाजू की लंबाई दस, ब्लाउज़ की लंबाई पंद्रह। | The card shows **16, 36, 30, 10, 15 inches**. The app reads back the values in the selected language. |
 | 3 | Sleeve nine and a half. | చేతి పొడవు తొమ్మిదిన్నర. | बाजू की लंबाई साढ़े नौ। | The app asks whether to change the sleeve from 10 to 9.5 inches. |
 | 4 | Yes. | అవును. | हाँ। | Sleeve changes to **9.5 inches**. |

@@ -27,7 +27,7 @@ const copy = {
   "nameHelp": [
     "Tap New fitting, select English in Wispr Flow, and say “Customer name Anita.”",
     "కొత్త ఫిట్టింగ్ నొక్కండి. Wispr Flowలో తెలుగు ఎంచుకుని “కస్టమర్ పేరు అనిత” అని చెప్పండి.",
-    "नई फिटिंग दबाएँ। Wispr Flow में हिन्दी चुनकर कहें, “ग्राहक का नाम अनीता।”"
+    "नई फिटिंग दबाएँ। Wispr Flow में हिन्दी चुनकर कहें, “नाम मेघा।”"
   ],
   "stepValues": [
     "Say the measurements",

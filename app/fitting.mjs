@@ -329,7 +329,7 @@ function continueQueue(fitting, next, reply) {
   return combine(reply, fitting.pending);
 }
 
-const namePrefix = /^(?:(?:కస్టమర్|customer|kastamar|ग्राहक|कस्टमर)(?:\s+का)?\s+)?(?:పేరు|name|peru|peeru|नाम)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే)\s+)?/iu;
+const namePrefix = /^(?:(?:కస్టమర్|customer|kastamar|ग्राहक|कस्टमर|grahak)(?:\s+(?:का|ka))?\s+)?(?:పేరు|name|peru|peeru|नाम|naam)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే)\s+)?/iu;
 const markerPattern = "కొలత రాయండి|కొలత రాయి|note karo|kolata rayi|note this|नोट करो";
 
 function readCustomer(transcript) {
@@ -370,7 +370,8 @@ export function runTurn(fitting, transcript) {
   const wantsSave = finish.has(command) || saveConfirmation.test(command);
   const named = readCustomer(transcript.trim());
   if (named || (pending?.type === "name" && !wantsSave)) {
-    const name = (named?.name ?? transcript).trim().replace(/[.!?।]+$/u, "");
+    const name = (named?.name ?? transcript).trim().replace(/[.!?।]+$/u, "")
+      .replace(/\s+(?:है|hai)$/iu, "");
     if (!/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]{0,59}$/u.test(name) ||
         yes.has(command) || no.has(command) || splitMeasurements(tokenize(name)).chunks.length) {
       return note("Please say just the customer's name.", "కస్టమర్ పేరు మాత్రమే చెప్పండి.", "केवल ग्राहक का नाम बोलें।");
