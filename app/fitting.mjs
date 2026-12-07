@@ -2,7 +2,7 @@ export const fields = [
   { id: "shoulder", label: "Shoulder", speech: "शोल्डर", aliases: ["shoulder", "kandha", "kandhe", "कंधा", "कंधे", "शोल्डर"] },
   { id: "bust", label: "Bust", speech: "बस्ट", aliases: ["bust", "chest", "seena", "chaati", "chhati", "बस्ट", "चेस्ट", "सीना", "छाती"] },
   { id: "waist", label: "Waist", speech: "कमर", aliases: ["waist", "kamar", "वेस्ट", "कमर"] },
-  { id: "sleeve", label: "Sleeve length", speech: "स्लीव", aliases: ["sleeve length", "sleeve", "baazu ki lambai", "bazu ki lambai", "baju ki lambai", "baaju", "स्लीव", "बाजू की लंबाई", "बाज़ू की लंबाई", "बाजू"] },
+  { id: "sleeve", label: "Sleeve length", speech: "स्लीव", aliases: ["sleeve length", "sleeve", "seelve", "baazu ki lambai", "bazu ki lambai", "baju ki lambai", "baaju", "स्लीव", "बाजू की लंबाई", "बाज़ू की लंबाई", "बाजू"] },
   { id: "length", label: "Blouse length", speech: "ब्लाउज़ की लंबाई", aliases: ["blouse length", "blouse ki lambai", "ब्लाउज की लंबाई", "ब्लाउज़ की लंबाई", "ब्लाउज लेंथ", "ब्लाउज़ लेंथ"] }
 ];
 
@@ -88,6 +88,10 @@ function tokenize(text) {
   return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? [];
 }
 
+function measurementTokens(text) {
+  return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+|[.,!?;।。\n]/gu) ?? [];
+}
+
 const aliases = fields.flatMap(field =>
   field.aliases.map(alias => ({ field, words: tokenize(alias) }))
 ).sort((a, b) => b.words.length - a.words.length);
@@ -107,44 +111,87 @@ function readWhole(words, index) {
   return { value: base, end: index + 1 };
 }
 
-function readValues(words) {
-  const values = [];
-  if (words.some(word => otherUnits.has(word))) return { values, wrongUnit: true };
-  for (let index = 0; index < words.length;) {
-    const word = words[index];
-    const fraction = fractions.get(word);
-    const whole = readWhole(words, index + Number(fraction !== undefined));
-    if (!whole) {
-      index += 1;
-      continue;
+function readNumber(words, index) {
+  const word = words[index];
+  if ((word === "do" && words[index - 1] === "kar") ||
+      (word === "दो" && words[index - 1] === "कर")) return null;
+  const fraction = fractions.get(word);
+  const whole = readWhole(words, index + Number(fraction !== undefined));
+  if (!whole) return null;
+  if (fraction === undefined) {
+    let suffix = whole.end;
+    while (joins.has(words[suffix])) suffix += 1;
+    if (halves.has(words[suffix])) {
+      return { value: whole.value + .5, end: suffix + 1 };
     }
-    // In “kar do”, do is part of the verb, not the Hindi number two.
-    if (word === "do" && words[index - 1] === "kar") {
-      index += 1;
-      continue;
-    }
-    let value = whole.value + (fraction ?? 0);
-    index = whole.end;
-    if (fraction === undefined) {
-      let suffix = index;
-      while (joins.has(words[suffix])) suffix += 1;
-      if (halves.has(words[suffix])) {
-        value += .5;
-        index = suffix + 1;
-      }
-    }
-    values.push(value);
   }
-  return { values: [...new Set(values)], wrongUnit: false };
+  return { value: whole.value + (fraction ?? 0), end: whole.end };
+}
+
+const clauseBreaks = new Set([".", ",", "!", "?", ";", "।", "。", "\n"]);
+const fieldConnectors = new Set([
+  "is", "was", "at", "of", "to", "measure", "measures", "measurement", "should", "be",
+  "को", "का", "की", "नाप", "है", "था", "थी", "కొలత", "కు"
+]);
+const inchUnits = new Set(["in", "inch", "inches", "इंच", "అంగుళాలు", "అంగుళం", "ఇంచులు", "ఇంచ్"]);
+const alternatives = new Set(["or", "या", "లేదా"]);
+const unrelatedUnits = new Set(["minute", "minutes", "second", "seconds", "day", "days", "times", "बार", "मिनट", "నిమిషాలు"]);
+const correctionPatterns = [
+  ["actually"], ["sorry"], ["rather"], ["make", "it"], ["change", "it", "to"], ["no", "make", "it"],
+  ["i", "mean"], ["instead", "use"], ["use"], ["नहीं"], ["असल", "में"], ["नहीं", "इसे"],
+  ["కాదు"], ["అసలు"], ["బదులుగా"]
+];
+const historyCue = /(?:^| )(?:last time|previously|old measurement|earlier|पिछली बार|पहले|పోయినసారి|పోయిన సారి|గతసారి|గత సారి)(?: |$)/u;
+const questionCue = /^(?:was|is|did|what|would|could|क्या)(?: |$)/u;
+
+function matchesAt(words, phrase, index) {
+  return phrase.every((word, offset) => words[index + offset] === word);
+}
+
+function readMeasurement({ words, before = [] }) {
+  let index = 0;
+  while (fieldConnectors.has(words[index])) index += 1;
+  const first = readNumber(words, index);
+  if (!first || unrelatedUnits.has(words[first.end])) {
+    return { values: [], wrongUnit: false, corrected: false };
+  }
+
+  const values = [first.value];
+  let wrongUnit = otherUnits.has(words[first.end]);
+  let corrected = false;
+  const immediateEnd = first.end + Number(inchUnits.has(words[first.end]) || wrongUnit);
+  const historical = historyCue.test([...before, ...words.slice(immediateEnd, immediateEnd + 3)].join(" "));
+  const question = questionCue.test(before.join(" ")) && words[immediateEnd] === "?";
+  index = immediateEnd;
+  while (index < words.length) {
+    const separator = words[index];
+    while (clauseBreaks.has(words[index])) index += 1;
+    const correction = correctionPatterns.find(phrase => matchesAt(words, phrase, index));
+    const alternative = alternatives.has(words[index]);
+    if (!correction && !alternative && clauseBreaks.has(separator) && separator !== ",") break;
+    const next = readNumber(words, index + (correction?.length ?? Number(alternative)));
+    if (!next || unrelatedUnits.has(words[next.end])) break;
+    const nextWrongUnit = otherUnits.has(words[next.end]);
+    if (correction) {
+      values.length = 0;
+      wrongUnit = nextWrongUnit;
+      corrected = true;
+    } else {
+      wrongUnit ||= nextWrongUnit;
+    }
+    values.push(next.value);
+    index = next.end + Number(inchUnits.has(words[next.end]) || nextWrongUnit);
+  }
+  return { values: (historical || question) && !corrected ? [] : [...new Set(values)], wrongUnit, corrected };
 }
 
 function splitMeasurements(words) {
   const chunks = [];
   let leadEnd = words.length;
+  let clauseStart = 0;
   for (let index = 0; index < words.length;) {
-    const match = aliases.find(entry =>
-      entry.words.every((word, offset) => words[index + offset] === word)
-    );
+    if (clauseBreaks.has(words[index])) clauseStart = index + 1;
+    const match = aliases.find(entry => matchesAt(words, entry.words, index));
     if (!match) {
       index += 1;
       continue;
@@ -154,8 +201,10 @@ function splitMeasurements(words) {
     } else {
       leadEnd = index;
     }
+    const before = words.slice(clauseStart, index);
     index += match.words.length;
-    chunks.push({ field: match.field, start: index, words: [] });
+    chunks.push({ field: match.field, start: index, words: [], before });
+    clauseStart = index;
   }
   if (chunks.length) chunks.at(-1).words = words.slice(chunks.at(-1).start);
   return { chunks, lead: words.slice(0, leadEnd) };
@@ -376,22 +425,22 @@ export function runTurn(fitting, transcript) {
   const markers = new RegExp(markerPattern, "giu");
   const marked = transcript.split(markers);
   const { chunks, lead } = marked.length === 1
-    ? splitMeasurements(words)
+    ? splitMeasurements(measurementTokens(transcript))
     : { chunks: marked.slice(1).flatMap(segment => {
-      const firstClause = segment.split(/[!?。\n]|\.(?!\p{Nd})/u)[0];
-      const parsed = splitMeasurements(tokenize(firstClause)).chunks;
+      const firstClause = segment.split(/[!?।。\n]|\.(?!\p{Nd})/u)[0];
+      const parsed = splitMeasurements(measurementTokens(firstClause)).chunks;
       return parsed.slice(0, 1);
     }), lead: [] };
   if (chunks.length) {
     const grouped = new Map();
     for (const chunk of chunks) {
       const field = chunk.field;
-      const reading = readValues(chunk.words);
+      const reading = readMeasurement(chunk);
       const previous = grouped.get(field.id);
       grouped.set(field.id, {
         field,
-        values: [...new Set([...(previous?.values ?? []), ...reading.values])],
-        wrongUnit: previous?.wrongUnit || reading.wrongUnit
+        values: [...new Set([...(reading.corrected ? [] : previous?.values ?? []), ...reading.values])],
+        wrongUnit: (!reading.corrected && previous?.wrongUnit) || reading.wrongUnit
       });
     }
     const queue = pending?.next ?? [];
@@ -401,7 +450,7 @@ export function runTurn(fitting, transcript) {
     const next = requestNext(fitting);
     return note(`${reply.text} ${next.text}`, `${reply.speech} ${next.speech}`, `${reply.hindi} ${next.hindi}`);
   }
-  const reading = readValues(lead);
+  const reading = readMeasurement({ words: lead });
   if (pending?.type === "value" && reading.values.length) {
     fitting.pending = null;
     return continueQueue(fitting, pending.next ?? [], applyMeasurements(fitting, [

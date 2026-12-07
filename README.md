@@ -38,7 +38,13 @@ Use **Hear reply**, **జవాబు వినండి**, or **जवाब �
 
 Choose the same language in Bolkar Fit and in **Wispr Flow’s language settings**. Start a fitting, focus the dictation field, and use Flow’s own start and stop controls. When you stop, Flow inserts the transcript and the app processes it automatically.
 
-If the tailor is speaking to the customer between measurements, prefix each measurement with **“Note this,” “కొలత రాయి,” or “नोट करो”** and pause briefly afterward. The app uses the first clause after each marker. Review the read-back before saving.
+You can speak directly with conversation between measurements. Try **“Can you lift your arm? Sleeve thirteen inches. Please stand straight. Waist thirty inches.”** When Flow sends the transcript, the card should show sleeve **13 in** and waist **30 in**.
+
+- **Correct yourself in the same turn:** “Sleeve thirteen, actually twelve and a half” proposes **12.5 in**. Changing an existing value still requires confirmation.
+- **Give two possible values:** “Sleeve twelve or thirteen inches, waist thirty” captures waist and asks which sleeve value to use. Reply “Thirteen.”
+- **Mark a measurement if the shop is busy:** “Note this,” “కొలత రాయి,” and “नोट करो” are available when you want to mark each measurement.
+
+Review the read-back before saving. The app sees a transcript, so it can still need clarification when people discuss previous measurements or talk over one another.
 
 ## Open on a phone
 
