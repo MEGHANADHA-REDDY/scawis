@@ -1,7 +1,7 @@
 import { fields, newFitting, runTurn } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
-import { findFittings, fittingLookupName, fittingOption, historyNeedsChoice } from "./history.mjs";
+import { findFittings, fittingLookupName, fittingLookupWantsLatest, fittingOption, historyNeedsChoice } from "./history.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -142,7 +142,7 @@ function lookupTurn(transcript) {
   const name = fittingLookupName(transcript);
   if (name !== null) {
     const records = findFittings(state.saved, name);
-    lookup = { records, choosing: historyNeedsChoice(records) };
+    lookup = { records, choosing: historyNeedsChoice(records, fittingLookupWantsLatest(transcript)) };
     if (!records.length) {
       return {
         text: `No saved fitting found for ${name}.`,

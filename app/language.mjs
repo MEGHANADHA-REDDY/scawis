@@ -205,9 +205,9 @@ const copy = {
     "इस डिवाइस पर स्टोरेज उपलब्ध नहीं है।"
   ],
   "lookupHelp": [
-    "For a returning customer, say “Show Anita’s last fitting” in this same field.",
-    "పాత కొలతలు చూడాలంటే ఇదే గడిలో “అనిత చివరి ఫిట్టింగ్ చూపించండి” అని చెప్పండి.",
-    "पुराने नाप देखने के लिए इसी बॉक्स में कहें, “अनीता की पिछली फिटिंग दिखाइए।”"
+    "For a returning customer, say “Show Anita’s fitting” in this same field.",
+    "పాత కొలతలు చూడాలంటే ఇదే గడిలో “అనిత ఫిట్టింగ్ చూపించండి” అని చెప్పండి.",
+    "पुराने नाप देखने के लिए इसी बॉक्स में कहें, “अनीता की फिटिंग दिखाइए।”"
   ],
   "clearLookup": [
     "Show all fittings",

@@ -48,7 +48,7 @@ Review the read-back before saving. The app sees a transcript, so it can still n
 
 ### Find a returning customer's fitting
 
-Use the same dictation field, even between fittings. Say **“Show Anita’s last fitting,” “అనిత చివరి ఫిట్టింగ్ చూపించండి,”** or **“अनीता की पिछली फिटिंग दिखाइए।”** The newest matching card opens under **Saved fittings**, alongside older matching cards. A partial name that matches several customers shows numbered results with names and dates. Say **“Option one”** (or **“ఎంపిక ఒకటి”** or **“विकल्प एक”**) to choose. Your current draft stays available.
+Use the same dictation field, even between fittings. Say **“Show Anita’s fitting,” “అనిత ఫిట్టింగ్ చూపించండి,”** or **“अनीता की फिटिंग दिखाइए।”** If there are several matches, the app lists their dates under **Saved fittings**. Say **“Option two”** (or **“ఎంపిక రెండు”** or **“विकल्प दो”**) to open the second card. Say **“Show Anita’s last fitting”** to open her newest card directly. Your current draft stays available.
 
 ## Open on a phone
 

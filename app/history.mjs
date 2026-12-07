@@ -1,6 +1,6 @@
 const lookupPatterns = [
-  /^(?:show(?: me)?|find|open|look up)\s+(?:the\s+)?(?:last\s+|latest\s+)?(?:blouse\s+)?fittings?\s+for\s+(.+)$/iu,
-  /^(?:show(?: me)?|find|open|look up)\s+(.+?)\s+(?:(?:last|latest|most recent)\s+)?(?:blouse\s+)?fittings?$/iu,
+  /^(?:show(?: me)?|find|open|look up)\s+(?:the\s+)?(?:(last|latest|most recent)\s+)?(?:blouse\s+)?fittings?\s+for\s+(.+)$/iu,
+  /^(?:show(?: me)?|find|open|look up)\s+(?:that\s+)?(.+?)\s+(?:(?:last|latest|most recent)\s+)?(?:blouse\s+)?fittings?$/iu,
   /^(.+?)\s+(?:చివరి\s+)?(?:ఫిట్టింగ్|కొలతలు)\s+(?:చూపించు|చూపించండి)$/u,
   /^(.+?)\s+(?:की\s+|के\s+)?(?:पिछली\s+)?(?:फिटिंग|नाप)\s+(?:दिखाओ|दिखाइए)$/u
 ];
@@ -16,11 +16,19 @@ function normalizeName(name) {
 
 export function fittingLookupName(transcript) {
   const text = transcript.trim().replace(/[.!?।。]+$/u, "");
-  for (const pattern of lookupPatterns) {
+  for (const [index, pattern] of lookupPatterns.entries()) {
     const match = text.match(pattern);
-    if (match) return match[1].trim().replace(/['’]s$/iu, "");
+    if (match) return (index === 0 ? match[2] : match[1]).trim().replace(/['’]s$/iu, "");
   }
   return null;
+}
+
+export function fittingLookupWantsLatest(transcript) {
+  const text = transcript.trim().replace(/[.!?।。]+$/u, "");
+  return Boolean(lookupPatterns[0].exec(text)?.[1]) ||
+    /\s(?:last|latest|most recent)\s+(?:blouse\s+)?fittings?$/iu.test(text) ||
+    /\sచివరి\s+(?:ఫిట్టింగ్|కొలతలు)\s/u.test(text) ||
+    /\sपिछली\s+(?:फिटिंग|नाप)\s/u.test(text);
 }
 
 export function fittingOption(transcript) {
@@ -48,6 +56,7 @@ export function findFittings(saved, name) {
     .sort((a, b) => new Date(b.savedAt) - new Date(a.savedAt));
 }
 
-export function historyNeedsChoice(records) {
-  return new Set(records.map(record => normalizeName(record.customer))).size > 1;
+export function historyNeedsChoice(records, wantsLatest = false) {
+  return records.length > 1 && (!wantsLatest ||
+    new Set(records.map(record => normalizeName(record.customer))).size > 1);
 }
