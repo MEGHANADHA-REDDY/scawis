@@ -1,6 +1,6 @@
 # Bolkar Fit
 
-Bolkar Fit is a voice-first notebook for blouse and men’s shirt fittings. A tailor can call out measurements while holding the tape, hear the values back, and save a dated card under the customer's name. When the customer returns, the tailor can find the old card by voice and use it for a new order.
+Bolkar Fit is a voice-first notebook for blouse, men’s shirt, and men’s pants fittings. A tailor can call out measurements while holding the tape, hear the values back, and save a dated card under the customer's name. When the customer returns, the tailor can find the old card by voice and use it for a new order.
 
 Bolkar Fit was built for **India Runs on Voice** in the **Livelihoods and small business** track. It supports **English, Telugu, and Hindi**.
 
@@ -69,6 +69,18 @@ Select **Men’s shirt** at the top right and click **New fitting**. Say **“Na
 | Hindi | गला पंद्रह, कंधा अठारह, छाती चालीस, कमर छत्तीस, बाजू की लंबाई चौबीस, शर्ट की लंबाई तीस, कफ़ नौ। |
 
 Say **“Done”** to save. The card is marked **Men’s shirt**. Say **“Show Rahul’s shirt fitting”** to filter out any blouse cards under the same name. Open a shirt card and say **“Use this fitting”** to copy it into a new shirt draft.
+
+### Record men’s pants
+
+Select **Men’s pants** at the top right and click **New fitting**. Say **“Name Rahul”**, then give the six values in inches. Use **inside leg** for inseam and **outside leg** for outseam. **Hip** and **seat** refer to the same field.
+
+| Language | Sample dictation |
+| --- | --- |
+| English | Waist thirty-four, hip forty, thigh twenty-two, inside leg thirty, outside leg forty, opening fifteen. |
+| Telugu | నడుము ముప్పై నాలుగు, హిప్ నలభై, తొడ ఇరవై రెండు, లోపలి పొడవు ముప్పై, బయటి పొడవు నలభై, కింది వెడల్పు పదిహేను. |
+| Hindi | कमर चौंतीस, हिप चालीस, जांघ बाईस, अंदर की लंबाई तीस, बाहर की लंबाई चालीस, मोहरी पंद्रह। |
+
+Say **“Done”** to save. Say **“Show Rahul’s pants fitting”** to find the saved card. Open it and say **“Use this fitting”** to start a new pants draft.
 
 ### Try real fitting conversation
 

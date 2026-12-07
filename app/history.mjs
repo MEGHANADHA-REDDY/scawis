@@ -1,8 +1,8 @@
 const lookupPatterns = [
-  /^(?:show(?: me)?|find|open|look up)\s+(?:the\s+)?(?:(last|latest|most recent)\s+)?(?:(?<garment>blouse|shirt)\s+)?fittings?\s+for\s+(?<name>.+)$/iu,
-  /^(?:show(?: me)?|find|open|look up)\s+(?:that\s+)?(?<name>.+?)\s+(?:(?:last|latest|most recent)\s+)?(?:(?<garment>blouse|shirt)\s+)?fittings?$/iu,
-  /^(?<name>.+?)\s+(?:చివరి\s+)?(?:(?<garment>బ్లౌజ్|షర్టు|షర్ట్|చొక్కా)\s+)?(?:ఫిట్టింగ్|కొలతలు)\s+(?:చూపించు|చూపించండి)$/u,
-  /^(?<name>.+?)\s+(?:की\s+|के\s+)?(?:पिछली\s+)?(?:(?<garment>ब्लाउज़|ब्लाउज|शर्ट)\s+)?(?:फिटिंग|नाप)\s+(?:दिखाओ|दिखाइए)$/u
+  /^(?:show(?: me)?|find|open|look up)\s+(?:the\s+)?(?:(?<latest>last|latest|most recent)\s+)?(?:(?<garment>blouse|shirt|pants?|trousers?)\s+)?fittings?\s+for\s+(?<name>.+)$/iu,
+  /^(?:show(?: me)?|find|open|look up)\s+(?:that\s+)?(?<name>.+?)\s+(?:(?<latest>last|latest|most recent)\s+)?(?:(?<garment>blouse|shirt|pants?|trousers?)\s+)?fittings?$/iu,
+  /^(?<name>.+?)\s+(?:(?<latest>చివరి)\s+)?(?:(?<garment>బ్లౌజ్|షర్టు|షర్ట్|చొక్కా|ప్యాంటు|ప్యాంట్)\s+)?(?:ఫిట్టింగ్|కొలతలు)\s+(?:చూపించు|చూపించండి)$/u,
+  /^(?<name>.+?)\s+(?:की\s+|के\s+)?(?:(?<latest>पिछली)\s+)?(?:(?<garment>ब्लाउज़|ब्लाउज|शर्ट|पैंट|पतलून)\s+)?(?:फिटिंग|नाप)\s+(?:दिखाओ|दिखाइए)$/u
 ];
 
 const choices = [
@@ -19,25 +19,20 @@ export function fittingLookup(transcript) {
   for (const pattern of lookupPatterns) {
     const match = text.match(pattern);
     if (match) {
-      const { name, garment } = match.groups;
-      const type = garment && (/^(?:blouse|బ్లౌజ్|ब्लाउज़|ब्लाउज)$/iu.test(garment) ? "blouse" : "shirt");
-      return { name: name.trim().replace(/['’]s$/iu, ""), garment: type };
+      const { name, garment, latest } = match.groups;
+      const type = garment && (
+        /^(?:pants?|trousers?|ప్యాంటు|ప్యాంట్|पैंट|पतलून)$/iu.test(garment) ? "pants" :
+        /^(?:blouse|బ్లౌజ్|ब्लाउज़|ब्लाउज)$/iu.test(garment) ? "blouse" : "shirt"
+      );
+      return { name: name.trim().replace(/['’]s$/iu, ""), garment: type, latest: Boolean(latest) };
     }
   }
   return null;
 }
 
-export function fittingLookupWantsLatest(transcript) {
-  const text = transcript.trim().replace(/[.!?।。]+$/u, "");
-  return Boolean(lookupPatterns[0].exec(text)?.[1]) ||
-    /\s(?:last|latest|most recent)\s+(?:(?:blouse|shirt)\s+)?fittings?$/iu.test(text) ||
-    /\sచివరి\s+(?:(?:బ్లౌజ్|షర్టు|షర్ట్|చొక్కా)\s+)?(?:ఫిట్టింగ్|కొలతలు)\s/u.test(text) ||
-    /\sपिछली\s+(?:(?:ब्लाउज़|ब्लाउज|शर्ट)\s+)?(?:फिटिंग|नाप)\s/u.test(text);
-}
-
 export function isFittingReuseCommand(transcript) {
   const text = transcript.normalize("NFC").trim().toLowerCase().replace(/[.!?।。]+$/u, "");
-  return /^(?:use this fitting(?: for (?:a )?new (?:blouse|shirt))?|use these measurements for (?:a )?new (?:blouse|shirt)|reuse this fitting|copy this fitting|ఈ కొలతలు కొత్త (?:బ్లౌజ్|షర్టు|షర్ట్) కోసం వాడండి|ఈ ఫిట్టింగ్ మళ్ళీ వాడండి|ये नाप (?:नए ब्लाउज़|नए ब्लाउज|नई शर्ट) के लिए इस्तेमाल करें|यह फिटिंग दोबारा इस्तेमाल करें)$/u.test(text);
+  return /^(?:use this fitting(?: for (?:a )?new (?:blouse|shirt|pants?|trousers?))?|use these measurements for (?:a )?new (?:blouse|shirt|pants?|trousers?)|reuse this fitting|copy this fitting|ఈ కొలతలు కొత్త (?:బ్లౌజ్|షర్టు|షర్ట్|ప్యాంటు|ప్యాంట్) కోసం వాడండి|ఈ ఫిట్టింగ్ మళ్ళీ వాడండి|ये नाप (?:नए ब्लाउज़|नए ब्लाउज|नई शर्ट|नई पैंट) के लिए इस्तेमाल करें|यह फिटिंग दोबारा इस्तेमाल करें)$/u.test(text);
 }
 
 export function fittingOption(transcript) {

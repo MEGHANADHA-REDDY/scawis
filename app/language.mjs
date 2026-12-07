@@ -10,9 +10,23 @@ const copy = {
     "ब्लाउज़ की फिटिंग"
   ],
   "shirtTitle": ["Men’s shirt fitting", "పురుషుల షర్టు కొలతలు", "पुरुषों की शर्ट की फिटिंग"],
+  "pantsTitle": ["Men’s pants fitting", "పురుషుల ప్యాంటు కొలతలు", "पुरुषों की पैंट की फिटिंग"],
   "garment": ["Garment", "దుస్తులు", "कपड़ा"],
   "blouse": ["Blouse", "బ్లౌజ్", "ब्लाउज़"],
   "shirt": ["Men’s shirt", "పురుషుల షర్టు", "पुरुषों की शर्ट"],
+  "pants": ["Men’s pants", "పురుషుల ప్యాంటు", "पुरुषों की पैंट"],
+  "pantsSample": [
+    "“Waist thirty-four, hip forty, thigh twenty-two, inside leg thirty, outside leg forty, opening fifteen.”",
+    "“నడుము ముప్పై నాలుగు, హిప్ నలభై, తొడ ఇరవై రెండు, లోపలి పొడవు ముప్పై, బయటి పొడవు నలభై, కింది వెడల్పు పదిహేను.”",
+    "“कमर चौंतीस, हिप चालीस, जांघ बाईस, अंदर की लंबाई तीस, बाहर की लंबाई चालीस, मोहरी पंद्रह।”"
+  ],
+  "pantsPlaceholder": ["Waist thirty-four, inside leg thirty", "నడుము ముప్పై నాలుగు, లోపలి పొడవు ముప్పై", "कमर चौंतीस, अंदर की लंबाई तीस"],
+  "reusePants": ["Use for new pants", "కొత్త ప్యాంటు కోసం వాడండి", "नई पैंट के लिए इस्तेमाल करें"],
+  "pantsReuseHelp": [
+    "Open a saved pants card and say “Use this fitting” to copy its measurements.",
+    "ప్యాంటు ఫిట్టింగ్ తెరిచి “ఈ ఫిట్టింగ్ మళ్ళీ వాడండి” అని చెప్పండి.",
+    "सेव की गई पैंट की फिटिंग खोलें और कहें, “यह फिटिंग दोबारा इस्तेमाल करें।”"
+  ],
   "shirtSample": [
     "“Neck fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine.”",
     "“మెడ పదిహేను, భుజం పద్దెనిమిది, ఛాతీ నలభై, నడుము ముప్పై ఆరు, చేతి పొడవు ఇరవై నాలుగు, షర్టు పొడవు ముప్పై, కఫ్ తొమ్మిది.”",

@@ -1,7 +1,7 @@
 import { fieldsFor, fittingConfirmation, newFitting, runTurn } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
-import { findFittings, fittingLookup, fittingLookupWantsLatest, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
+import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -192,7 +192,7 @@ function renderHistory() {
     list.append(...makeRows(fitting.values, garment));
     const reuse = document.createElement("button");
     reuse.type = "button";
-    reuse.textContent = t(garment === "shirt" ? "reuseShirt" : "reuse");
+    reuse.textContent = t(garment === "blouse" ? "reuse" : garment === "pants" ? "reusePants" : "reuseShirt");
     reuse.addEventListener("click", () => {
       if (hasOfflineVoice) primePlayback();
       selectedSavedId = fitting.id;
@@ -218,10 +218,10 @@ function openLookupRecord(record) {
 function lookupTurn(transcript) {
   const query = fittingLookup(transcript);
   if (query) {
-    const { name, garment } = query;
+    const { name, garment, latest } = query;
     selectedSavedId = undefined;
     const records = findFittings(state.saved, name, garment);
-    lookup = { records, choosing: historyNeedsChoice(records, fittingLookupWantsLatest(transcript)) };
+    lookup = { records, choosing: historyNeedsChoice(records, latest) };
     if (!records.length) {
       return {
         text: `No saved fitting found for ${name}.`,
@@ -276,14 +276,14 @@ function requestReuse(record) {
 function render() {
   const active = state.active;
   const garment = active?.garment ?? state.garment ?? "blouse";
-  const isShirt = garment === "shirt";
+  const isBlouse = garment === "blouse";
   const fields = fieldsFor(garment);
-  const garmentCopy = { title: "shirtTitle", sample: "shirtSample", reuseHelp: "shirtReuseHelp" };
+  const garmentCopy = { title: `${garment}Title`, sample: `${garment}Sample`, reuseHelp: `${garment}ReuseHelp` };
   document.documentElement.lang = lang;
-  document.title = `Bolkar Fit · ${t(isShirt ? "shirtTitle" : "title")}`;
+  document.title = `Bolkar Fit · ${t(isBlouse ? "title" : garmentCopy.title)}`;
   document.querySelectorAll("[data-copy]").forEach(element => {
     const key = element.dataset.copy;
-    element.textContent = t(isShirt ? garmentCopy[key] ?? key : key);
+    element.textContent = t(isBlouse ? key : garmentCopy[key] ?? key);
   });
   document.querySelector(".language-switch").setAttribute("aria-label", t("language"));
   byId("language-label").textContent = t("language");
@@ -293,7 +293,7 @@ function render() {
   document.querySelectorAll("[data-garment]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.garment === garment));
   });
-  input.placeholder = t(isShirt ? "shirtPlaceholder" : "placeholder");
+  input.placeholder = t(isBlouse ? "placeholder" : `${garment}Placeholder`);
   byId("customer").textContent = active?.customer || t("customer");
   const values = active?.values ?? {};
   const count = fields.filter(field => values[field.id] !== undefined).length;
@@ -308,9 +308,9 @@ function render() {
   const ask = pending && (pending.type === "replace" || pending.type === "value") ? pending : undefined;
   const open = active && !active.savedAt;
   const next = open && !ask ? fields.find(field => values[field.id] === undefined)?.id : undefined;
-  const marks = { fresh, next, ask, diagram: !isShirt };
-  byId("blouse").toggleAttribute("hidden", isShirt);
-  if (!isShirt) paintDiagram(values, marks);
+  const marks = { fresh, next, ask, diagram: isBlouse };
+  byId("blouse").toggleAttribute("hidden", !isBlouse);
+  if (isBlouse) paintDiagram(values, marks);
   byId("customer").classList.toggle("is-placeholder", !active?.customer);
   const total = fields.length;
   const progress = { en: `${count} of ${total} measurements`, te: `${total} కొలతల్లో ${count} నమోదు అయ్యాయి`, hi: `${total} में से ${count} नाप दर्ज` };

@@ -41,9 +41,18 @@ const shirtFields = [
   { id: "length", label: "Shirt length", speech: "షర్టు పొడవు", hindi: "शर्ट की लंबाई", aliases: ["shirt length", "shirt ki lambai", "shirt ki lambayi", "షర్టు పొడవు", "షర్ట్ పొడవు", "చొక్కా పొడవు", "शर्ट की लंबाई", "शर्ट की लम्बाई", "कमीज़ की लंबाई", "कमीज की लंबाई"] },
   { id: "cuff", label: "Cuff", speech: "కఫ్", hindi: "कफ़", aliases: ["cuff", "cuffs", "wrist", "cuff size", "కఫ్", "మణికట్టు", "कफ़", "कफ", "कलाई", "kalai"] }
 ];
+const pantsFields = [
+  waist,
+  { id: "seat", label: "Hip / seat", speech: "హిప్", hindi: "हिप", aliases: ["hip", "hips", "seat", "hip size", "హిప్", "హిప్స్", "పిరుదులు", "हिप", "हिप्स", "कूल्हा", "कूल्हे", "koolhe"] },
+  { id: "thigh", label: "Thigh", speech: "తొడ", hindi: "जांघ", aliases: ["thigh", "thigh size", "తొడ", "थाई", "जांघ", "जाँघ", "jaangh"] },
+  { id: "inseam", label: "Inside leg", speech: "లోపలి పొడవు", hindi: "अंदर की लंबाई", aliases: ["inside leg length", "inside leg", "inner leg", "inside length", "inseam", "in seam", "లోపలి పొడవు", "లోపలి కాలు పొడవు", "अंदर की लंबाई", "अन्दर की लंबाई", "अंदर की लम्बाई", "इनसीम", "andar ki lambai"] },
+  { id: "outseam", label: "Outside leg", speech: "బయటి పొడవు", hindi: "बाहर की लंबाई", aliases: ["outside leg length", "outside leg", "outer leg", "outside length", "outseam", "out seam", "pant length", "pants length", "trouser length", "బయటి పొడవు", "బయటి కాలు పొడవు", "ప్యాంటు పొడవు", "ప్యాంట్ పొడవు", "बाहर की लंबाई", "बाहर की लम्बाई", "पैंट की लंबाई", "आउटसीम", "bahar ki lambai"] },
+  { id: "opening", label: "Leg opening", speech: "కింది వెడల్పు", hindi: "मोहरी", aliases: ["leg opening", "bottom opening", "ankle opening", "opening", "bottom", "కింది వెడల్పు", "కింద వెడల్పు", "బాటమ్", "मोहरी", "मोरी", "बॉटम", "mohri", "mori"] }
+];
+const garmentFields = { blouse: fields, shirt: shirtFields, pants: pantsFields };
 
 export function fieldsFor(garment) {
-  return garment === "shirt" ? shirtFields : fields;
+  return Object.hasOwn(garmentFields, garment) ? garmentFields[garment] : fields;
 }
 const teluguNumbers = "ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది పదకొండు పన్నెండు పదమూడు పద్నాలుగు పదిహేను పదహారు పదిహేడు పద్దెనిమిది పంతొమ్మిది ఇరవై ఇరవైఒకటి ఇరవైరెండు ఇరవైమూడు ఇరవైనాలుగు ఇరవైఐదు ఇరవైఆరు ఇరవైఏడు ఇరవైఎనిమిది ఇరవైతొమ్మిది ముప్పై ముప్పైఒకటి ముప్పైరెండు ముప్పైమూడు ముప్పైనాలుగు ముప్పైఐదు ముప్పైఆరు ముప్పైఏడు ముప్పైఎనిమిది ముప్పైతొమ్మిది నలభై నలభైఒకటి నలభైరెండు నలభైమూడు నలభైనాలుగు నలభైఐదు నలభైఆరు నలభైఏడు నలభైఎనిమిది నలభైతొమ్మిది యాభై".split(" ");
 const hindi = [
@@ -124,13 +133,13 @@ function measurementTokens(text) {
   return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+|[.,!?;।。\n]/gu) ?? [];
 }
 
-const aliasesByGarment = Object.fromEntries(["blouse", "shirt"].map(garment => [
+const aliasesByGarment = Object.fromEntries(Object.keys(garmentFields).map(garment => [
   garment,
   fieldsFor(garment).flatMap(field =>
     field.aliases.map(alias => ({ field, words: tokenize(alias) }))
   ).sort((a, b) => b.words.length - a.words.length)
 ]));
-const aliasesFor = garment => garment === "shirt" ? aliasesByGarment.shirt : aliasesByGarment.blouse;
+const aliasesFor = garment => Object.hasOwn(aliasesByGarment, garment) ? aliasesByGarment[garment] : aliasesByGarment.blouse;
 
 function readWhole(words, index) {
   const word = words[index];
@@ -390,7 +399,7 @@ export function runTurn(fitting, transcript) {
   const finishAfterMeasurements = Boolean(end && end.index > 0);
   if (finishAfterMeasurements) transcript = transcript.slice(0, end.index).trim();
   // Flow can hear చేతి పొడవు as ఛాతి పొడవు. Disambiguate when bust is separately named.
-  if (fitting.garment !== "shirt" && /(?:ఛాతి|ఛాతీ|చాతి|చాతీ|బస్ట్)\s+(?!పొడవు)[\p{L}\p{Nd}]/u.test(transcript)) {
+  if ((fitting.garment ?? "blouse") === "blouse" && /(?:ఛాతి|ఛాతీ|చాతి|చాతీ|బస్ట్)\s+(?!పొడవు)[\p{L}\p{Nd}]/u.test(transcript)) {
     transcript = transcript.replace(/(?:ఛాతి|ఛాతీ|చాతి|చాతీ)\s+పొడవు/gu, "చేతి పొడవు");
   }
   const words = tokenize(transcript);
