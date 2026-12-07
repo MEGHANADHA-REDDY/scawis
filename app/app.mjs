@@ -1,7 +1,7 @@
-import { fields, newFitting, runTurn } from "./fitting.mjs";
+import { fields, fittingConfirmation, newFitting, runTurn } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
-import { findFittings, fittingLookupName, fittingLookupWantsLatest, fittingOption, historyNeedsChoice } from "./history.mjs";
+import { findFittings, fittingLookupName, fittingLookupWantsLatest, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -12,6 +12,8 @@ const canSpeak = Boolean(speechEngine || hasOfflineVoice);
 let autoSubmitTimer;
 let lastReply;
 let lookup;
+let selectedSavedId;
+let pendingReuse;
 let storageAvailable = true;
 let state = { active: null, saved: [], sound: canSpeak };
 
@@ -23,6 +25,7 @@ try {
 }
 let lang = languages.includes(state.lang) ? state.lang : "te";
 const t = key => uiText(key, lang);
+const localizedReply = key => ({ text: uiText(key, "en"), speech: uiText(key, "te"), hindi: uiText(key, "hi") });
 const replyText = reply => (lang === "te" ? reply.speech : lang === "hi" ? reply.hindi : reply.text) ?? reply.text;
 
 function showReply(reply) {
@@ -119,16 +122,29 @@ function renderHistory() {
     const heading = document.createElement("summary");
     heading.textContent = [fitting.customer, new Date(fitting.savedAt).toLocaleString(`${lang}-IN`)].filter(Boolean).join(" · ");
     if (lookup?.choosing) heading.textContent = `${index + 1}. ${heading.textContent}`;
-    entry.open = lookup?.openedId === fitting.id;
+    entry.open = selectedSavedId === fitting.id;
+    heading.addEventListener("click", () => {
+      if (!entry.open) selectedSavedId = fitting.id;
+      else if (selectedSavedId === fitting.id) selectedSavedId = undefined;
+      pendingReuse = undefined;
+    });
     const list = document.createElement("dl");
     list.append(...makeRows(fitting.values));
-    entry.append(heading, list);
+    const reuse = document.createElement("button");
+    reuse.type = "button";
+    reuse.textContent = t("reuse");
+    reuse.addEventListener("click", () => {
+      if (hasOfflineVoice) primePlayback();
+      selectedSavedId = fitting.id;
+      showTurn(requestReuse(fitting));
+    });
+    entry.append(heading, list, reuse);
     history.append(entry);
   });
 }
 
 function openLookupRecord(record) {
-  lookup.openedId = record.id;
+  selectedSavedId = record.id;
   lookup.choosing = false;
   const name = record.customer;
   return {
@@ -141,6 +157,7 @@ function openLookupRecord(record) {
 function lookupTurn(transcript) {
   const name = fittingLookupName(transcript);
   if (name !== null) {
+    selectedSavedId = undefined;
     const records = findFittings(state.saved, name);
     lookup = { records, choosing: historyNeedsChoice(records, fittingLookupWantsLatest(transcript)) };
     if (!records.length) {
@@ -167,6 +184,30 @@ function lookupTurn(transcript) {
     speech: "కింద కనిపిస్తున్న ఫిట్టింగ్‌లలో ఒక ఎంపిక సంఖ్య చెప్పండి.",
     hindi: "नीचे दिख रही फिटिंग में से कोई विकल्प नंबर बोलें।"
   };
+}
+
+function copySavedFitting(record) {
+  state.active = { ...newFitting(), customer: record.customer ?? "", values: { ...record.values } };
+  pendingReuse = undefined;
+  lookup = undefined;
+  selectedSavedId = undefined;
+  persist();
+  const name = state.active.customer;
+  return {
+    text: `Copied ${name ? name + "’s" : "the"} measurements into a new draft. Say any measurement you want to change.`,
+    speech: `${name} కొలతలను కొత్త డ్రాఫ్ట్‌లో పెట్టాను. మార్చాల్సిన కొలత చెప్పండి.`,
+    hindi: `${name} के नाप नए ड्राफ़्ट में कॉपी हो गए। जो नाप बदलना है, उसे बोलें।`
+  };
+}
+
+function requestReuse(record) {
+  if (!record) return localizedReply("reuseMissing");
+  const active = state.active;
+  if (active && !active.savedAt && (active.customer || Object.keys(active.values).length || active.pending)) {
+    pendingReuse = record;
+    return localizedReply("reuseConfirm");
+  }
+  return copySavedFitting(record);
 }
 
 function render() {
@@ -209,6 +250,8 @@ byId("new").addEventListener("click", () => {
   }
   state.active = newFitting();
   lookup = undefined;
+  selectedSavedId = undefined;
+  pendingReuse = undefined;
   clearTimeout(autoSubmitTimer);
   input.value = "";
   persist();
@@ -223,6 +266,8 @@ input.addEventListener("click", () => {
 
 byId("clear-lookup").addEventListener("click", () => {
   lookup = undefined;
+  selectedSavedId = undefined;
+  pendingReuse = undefined;
   lastReply = state.active?.pending?.reply;
   render();
   showReply(lastReply);
@@ -249,9 +294,31 @@ byId("replay").addEventListener("click", () => {
   if (lastReply) say(lastReply);
 });
 
+function showTurn(reply, browseHistory = false) {
+  clearTimeout(autoSubmitTimer);
+  input.value = "";
+  render();
+  input.focus();
+  say(reply);
+  if (browseHistory) byId("history-panel").scrollIntoView({ block: "nearest" });
+}
+
 function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim()) return;
+  if (pendingReuse) {
+    const record = pendingReuse;
+    pendingReuse = undefined;
+    const answer = fittingConfirmation(transcript);
+    if (answer !== null) {
+      showTurn(answer ? copySavedFitting(record) : localizedReply("reuseKept"));
+      return;
+    }
+  }
+  if (isFittingReuseCommand(transcript)) {
+    showTurn(requestReuse(state.saved.find(record => record.id === selectedSavedId)));
+    return;
+  }
   const active = state.active;
   const found = lookupTurn(transcript);
   const reply = found ?? runTurn(active, transcript);
@@ -259,14 +326,11 @@ function submitTurn(transcript) {
     if (active?.savedAt && !state.saved.some(fitting => fitting.id === active.id)) {
       state.saved.unshift(active);
       lookup = undefined;
+      selectedSavedId = active.id;
     }
     persist();
   }
-  input.value = "";
-  render();
-  input.focus();
-  say(reply);
-  if (found) byId("history-panel").scrollIntoView({ block: "nearest" });
+  showTurn(reply, Boolean(found));
 }
 
 byId("form").addEventListener("submit", event => {

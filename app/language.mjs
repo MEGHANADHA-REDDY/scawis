@@ -218,6 +218,31 @@ const copy = {
     "No saved fittings match this name.",
     "ఈ పేరుతో సేవ్ చేసిన ఫిట్టింగ్‌లు లేవు.",
     "इस नाम से कोई सेव की गई फिटिंग नहीं मिली।"
+  ],
+  "reuse": [
+    "Use for a new blouse",
+    "కొత్త బ్లౌజ్ కోసం వాడండి",
+    "नए ब्लाउज़ के लिए इस्तेमाल करें"
+  ],
+  "reuseHelp": [
+    "Open a saved card and say “Use this fitting for a new blouse” to copy its measurements.",
+    "పాత ఫిట్టింగ్ తెరిచి “ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి” అని చెప్పండి.",
+    "पुरानी फिटिंग खोलकर कहें, “ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें।”"
+  ],
+  "reuseMissing": [
+    "Open a saved fitting first, then say “Use this fitting for a new blouse.”",
+    "ముందుగా సేవ్ చేసిన ఫిట్టింగ్ తెరిచి, “ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి” అని చెప్పండి.",
+    "पहले सेव की गई फिटिंग खोलें, फिर कहें, “ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें।”"
+  ],
+  "reuseConfirm": [
+    "Replace the current unsaved draft with this fitting? Say yes or no.",
+    "ప్రస్తుత డ్రాఫ్ట్ బదులు ఈ కొలతలు వాడాలా? అవును లేదా కాదు అని చెప్పండి.",
+    "मौजूदा ड्राफ़्ट की जगह ये नाप इस्तेमाल करें? हाँ या नहीं कहें।"
+  ],
+  "reuseKept": [
+    "Current draft kept.",
+    "ప్రస్తుత డ్రాఫ్ట్ అలాగే ఉంచాను.",
+    "मौजूदा ड्राफ़्ट सुरक्षित है।"
   ]
 };
 

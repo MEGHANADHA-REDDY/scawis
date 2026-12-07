@@ -50,6 +50,16 @@ Review the read-back before saving. The app sees a transcript, so it can still n
 
 Use the same dictation field, even between fittings. Say **“Show Anita’s fitting,” “అనిత ఫిట్టింగ్ చూపించండి,”** or **“अनीता की फिटिंग दिखाइए।”** If there are several matches, the app lists their dates under **Saved fittings**. Say **“Option two”** (or **“ఎంపిక రెండు”** or **“विकल्प दो”**) to open the second card. Say **“Show Anita’s last fitting”** to open her newest card directly. Your current draft stays available.
 
+### Reuse a saved fitting for a new blouse
+
+Open the saved card you want, then use the same dictation field:
+
+- **English:** “Use this fitting for a new blouse.”
+- **Telugu:** “ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి.”
+- **Hindi:** “ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें।”
+
+You can also use the **Use for a new blouse** button on the saved card. If a fitting is already in progress, confirm before replacing that unsaved draft. The app copies the customer name and measurements into a new draft. Change the values you need, then save. The original and new fitting stay available as two dated cards.
+
 ## Open on a phone
 
 Connect the phone and the Docker computer to the same trusted Wi-Fi. Find the computer’s Wi-Fi IPv4 address using `ipconfig` on Windows or network settings on macOS/Linux. Open `http://<computer-ip>:8080` on the phone, for example `http://192.168.1.42:8080`. Keep Docker running. If it works on the computer but not the phone, check the host firewall and whether the Wi-Fi blocks connections between devices.

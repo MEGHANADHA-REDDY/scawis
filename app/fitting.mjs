@@ -99,6 +99,13 @@ function tokenize(text) {
   return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? [];
 }
 
+export function fittingConfirmation(transcript) {
+  const command = tokenize(transcript).join(" ");
+  if (yes.has(command) && !/(?:save|సేవ్|सेव)/u.test(command)) return true;
+  if (no.has(command)) return false;
+  return null;
+}
+
 function measurementTokens(text) {
   return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+|[.,!?;।。\n]/gu) ?? [];
 }

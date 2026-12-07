@@ -31,6 +31,11 @@ export function fittingLookupWantsLatest(transcript) {
     /\sपिछली\s+(?:फिटिंग|नाप)\s/u.test(text);
 }
 
+export function isFittingReuseCommand(transcript) {
+  const text = transcript.normalize("NFC").trim().toLowerCase().replace(/[.!?।。]+$/u, "");
+  return /^(?:use this fitting(?: for (?:a )?new blouse)?|use these measurements for (?:a )?new blouse|reuse this fitting|copy this fitting|ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి|ఈ ఫిట్టింగ్ మళ్ళీ వాడండి|ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें|ये नाप नए ब्लाउज के लिए इस्तेमाल करें|यह फिटिंग दोबारा इस्तेमाल करें)$/u.test(text);
+}
+
 export function fittingOption(transcript) {
   const match = transcript.trim().match(/^(?:option|ఎంపిక|विकल्प)\s+(.+?)[.!?।。]*$/iu);
   if (!match) return null;
