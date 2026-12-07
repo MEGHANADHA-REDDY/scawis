@@ -203,6 +203,21 @@ const copy = {
     "Device storage is unavailable.",
     "ఈ పరికరంలో నిల్వ అందుబాటులో లేదు.",
     "इस डिवाइस पर स्टोरेज उपलब्ध नहीं है।"
+  ],
+  "lookupHelp": [
+    "For a returning customer, say “Show Anita’s last fitting” in this same field.",
+    "పాత కొలతలు చూడాలంటే ఇదే గడిలో “అనిత చివరి ఫిట్టింగ్ చూపించండి” అని చెప్పండి.",
+    "पुराने नाप देखने के लिए इसी बॉक्स में कहें, “अनीता की पिछली फिटिंग दिखाइए।”"
+  ],
+  "clearLookup": [
+    "Show all fittings",
+    "అన్ని ఫిట్టింగ్‌లు చూపించండి",
+    "सभी फिटिंग देखें"
+  ],
+  "lookupEmpty": [
+    "No saved fittings match this name.",
+    "ఈ పేరుతో సేవ్ చేసిన ఫిట్టింగ్‌లు లేవు.",
+    "इस नाम से कोई सेव की गई फिटिंग नहीं मिली।"
   ]
 };
 

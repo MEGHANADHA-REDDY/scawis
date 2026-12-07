@@ -46,6 +46,10 @@ You can speak directly with conversation between measurements. Try **“Can you 
 
 Review the read-back before saving. The app sees a transcript, so it can still need clarification when people discuss previous measurements or talk over one another.
 
+### Find a returning customer's fitting
+
+Use the same dictation field, even between fittings. Say **“Show Anita’s last fitting,” “అనిత చివరి ఫిట్టింగ్ చూపించండి,”** or **“अनीता की पिछली फिटिंग दिखाइए।”** The newest matching card opens under **Saved fittings**, alongside older matching cards. A partial name that matches several customers shows numbered results with names and dates. Say **“Option one”** (or **“ఎంపిక ఒకటి”** or **“विकल्प एक”**) to choose. Your current draft stays available.
+
 ## Open on a phone
 
 Connect the phone and the Docker computer to the same trusted Wi-Fi. Find the computer’s Wi-Fi IPv4 address using `ipconfig` on Windows or network settings on macOS/Linux. Open `http://<computer-ip>:8080` on the phone, for example `http://192.168.1.42:8080`. Keep Docker running. If it works on the computer but not the phone, check the host firewall and whether the Wi-Fi blocks connections between devices.

@@ -1,6 +1,7 @@
 import { fields, newFitting, runTurn } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
+import { findFittings, fittingLookupName, fittingOption, historyNeedsChoice } from "./history.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -10,6 +11,7 @@ const hasOfflineVoice = Boolean(globalThis.AudioContext && location.protocol !==
 const canSpeak = Boolean(speechEngine || hasOfflineVoice);
 let autoSubmitTimer;
 let lastReply;
+let lookup;
 let storageAvailable = true;
 let state = { active: null, saved: [], sound: canSpeak };
 
@@ -104,21 +106,67 @@ function makeRows(values) {
 function renderHistory() {
   const history = byId("history");
   history.replaceChildren();
-  if (!state.saved.length) {
+  byId("clear-lookup").hidden = !lookup;
+  const records = lookup?.records ?? state.saved;
+  if (!records.length) {
     const empty = document.createElement("p");
-    empty.textContent = t("noHistory");
+    empty.textContent = t(lookup ? "lookupEmpty" : "noHistory");
     history.append(empty);
     return;
   }
-  state.saved.forEach(fitting => {
+  records.forEach((fitting, index) => {
     const entry = document.createElement("details");
     const heading = document.createElement("summary");
     heading.textContent = [fitting.customer, new Date(fitting.savedAt).toLocaleString(`${lang}-IN`)].filter(Boolean).join(" · ");
+    if (lookup?.choosing) heading.textContent = `${index + 1}. ${heading.textContent}`;
+    entry.open = lookup?.openedId === fitting.id;
     const list = document.createElement("dl");
     list.append(...makeRows(fitting.values));
     entry.append(heading, list);
     history.append(entry);
   });
+}
+
+function openLookupRecord(record) {
+  lookup.openedId = record.id;
+  lookup.choosing = false;
+  const name = record.customer;
+  return {
+    text: `Opened ${name}’s fitting under Saved fittings.`,
+    speech: `${name} ఫిట్టింగ్ సేవ్ చేసిన ఫిట్టింగ్‌లలో తెరిచాను.`,
+    hindi: `${name} की फिटिंग सेव की गई फिटिंग में खोल दी है।`
+  };
+}
+
+function lookupTurn(transcript) {
+  const name = fittingLookupName(transcript);
+  if (name !== null) {
+    const records = findFittings(state.saved, name);
+    lookup = { records, choosing: historyNeedsChoice(records) };
+    if (!records.length) {
+      return {
+        text: `No saved fitting found for ${name}.`,
+        speech: `${name} పేరుతో సేవ్ చేసిన ఫిట్టింగ్ దొరకలేదు.`,
+        hindi: `${name} के नाम से कोई सेव की गई फिटिंग नहीं मिली।`
+      };
+    }
+    if (!lookup.choosing) return openLookupRecord(records[0]);
+    return {
+      text: `Found ${records.length} matching fittings. Check the names and dates below, then say “Option one” or another option number.`,
+      speech: `${records.length} ఫిట్టింగ్‌లు దొరికాయి. కింద పేరు, తేదీ చూసి “ఎంపిక ఒకటి” అని లేదా మరో ఎంపిక సంఖ్య చెప్పండి.`,
+      hindi: `${records.length} फिटिंग मिलीं। नीचे नाम और तारीख देखकर “विकल्प एक” या दूसरा विकल्प नंबर बोलें।`
+    };
+  }
+  if (!lookup?.choosing) return null;
+  const option = fittingOption(transcript);
+  if (option === null) return null;
+  const record = lookup.records[option - 1];
+  if (record) return openLookupRecord(record);
+  return {
+    text: "Say an option number from the saved fittings shown below.",
+    speech: "కింద కనిపిస్తున్న ఫిట్టింగ్‌లలో ఒక ఎంపిక సంఖ్య చెప్పండి.",
+    hindi: "नीचे दिख रही फिटिंग में से कोई विकल्प नंबर बोलें।"
+  };
 }
 
 function render() {
@@ -144,10 +192,8 @@ function render() {
   byId("meter").setAttribute("aria-label", progress[lang]);
   byId("meter").value = count;
   byId("measurements").replaceChildren(...makeRows(values));
-  input.disabled = !active || Boolean(active.savedAt);
-  byId("process").disabled = input.disabled;
   const save = byId("save");
-  save.hidden = input.disabled || count !== fields.length || active?.pending?.type === "replace";
+  save.hidden = !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
   save.textContent = t(active?.pending?.type === "save" ? "confirm" : "save");
   byId("sound").disabled = !canSpeak;
   byId("sound").textContent = t(canSpeak ? (state.sound ? "soundOn" : "soundOff") : "soundNone");
@@ -162,12 +208,25 @@ byId("new").addEventListener("click", () => {
     if (!okay) return;
   }
   state.active = newFitting();
+  lookup = undefined;
   clearTimeout(autoSubmitTimer);
   input.value = "";
   persist();
   render();
   input.focus();
   say({ text: uiText("start", "en"), speech: uiText("start", "te"), hindi: uiText("start", "hi") });
+});
+
+input.addEventListener("click", () => {
+  if (hasOfflineVoice) primePlayback();
+});
+
+byId("clear-lookup").addEventListener("click", () => {
+  lookup = undefined;
+  lastReply = state.active?.pending?.reply;
+  render();
+  showReply(lastReply);
+  input.focus();
 });
 
 byId("sound").addEventListener("click", () => {
@@ -192,17 +251,22 @@ byId("replay").addEventListener("click", () => {
 
 function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
-  if (!transcript.trim() || input.disabled) return;
+  if (!transcript.trim()) return;
   const active = state.active;
-  const reply = runTurn(active, transcript);
-  if (active?.savedAt && !state.saved.some(fitting => fitting.id === active.id)) {
-    state.saved.unshift(active);
+  const found = lookupTurn(transcript);
+  const reply = found ?? runTurn(active, transcript);
+  if (!found) {
+    if (active?.savedAt && !state.saved.some(fitting => fitting.id === active.id)) {
+      state.saved.unshift(active);
+      lookup = undefined;
+    }
+    persist();
   }
   input.value = "";
-  persist();
   render();
-  if (!input.disabled) input.focus();
+  input.focus();
   say(reply);
+  if (found) byId("history-panel").scrollIntoView({ block: "nearest" });
 }
 
 byId("form").addEventListener("submit", event => {

@@ -26,6 +26,7 @@
 <section class="panel voice" aria-labelledby="voice-title">
 <h2 id="voice-title" data-copy="voice">Voice entry</h2>
 <p data-copy="voiceHelp">Start Wispr Flow with this field focused. Your dictation is processed automatically.</p>
+<p class="lookup-help" data-copy="lookupHelp"></p>
 <form id="form">
 <label for="transcript" data-copy="dictation">Dictation</label>
 <input id="transcript" type="text" autocomplete="off" placeholder="భుజం పద్నాలుగున్నర, నడుము ముప్పై">
@@ -41,7 +42,7 @@
 <dl id="measurements"></dl>
 </section>
 </div>
-<section class="panel history" aria-labelledby="history-title"><h2 id="history-title" data-copy="history">Saved fittings</h2><div id="history"></div></section>
+<section class="panel history" id="history-panel" aria-labelledby="history-title"><h2 id="history-title" data-copy="history">Saved fittings</h2><button id="clear-lookup" type="button" data-copy="clearLookup" hidden>Show all fittings</button><div id="history"></div></section>
 </main>
 </body>
 </html>
