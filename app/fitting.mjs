@@ -2,7 +2,18 @@ export const fields = [
   { id: "shoulder", label: "Shoulder", speech: "शोल्डर", aliases: ["shoulder", "kandha", "kandhe", "कंधा", "कंधे", "शोल्डर"] },
   { id: "bust", label: "Bust", speech: "बस्ट", aliases: ["bust", "chest", "seena", "chaati", "chhati", "बस्ट", "चेस्ट", "सीना", "छाती"] },
   { id: "waist", label: "Waist", speech: "कमर", aliases: ["waist", "kamar", "वेस्ट", "कमर"] },
-  { id: "sleeve", label: "Sleeve length", speech: "स्लीव", aliases: ["sleeve length", "sleeve", "seelve", "baazu ki lambai", "bazu ki lambai", "baju ki lambai", "baaju", "स्लीव", "बाजू की लंबाई", "बाज़ू की लंबाई", "बाजू"] },
+  {
+    id: "sleeve", label: "Sleeve length", speech: "स्लीव",
+    aliases: [
+      "sleeve length", "sleeve", "seelve", "baaju", "स्लीव", "बाजू",
+      ...["baaju", "baazu", "baju", "bazu"].flatMap(arm =>
+        ["lambai", "lambayi", "lambaai"].map(length => `${arm} ki ${length}`)
+      ),
+      ...["बाजू", "बाज़ू", "बाजु", "बाज़ु", "बाँह", "बांह"].flatMap(arm =>
+        ["लंबाई", "लम्बाई", "लंबायी", "लम्बायी"].map(length => `${arm} की ${length}`)
+      )
+    ]
+  },
   { id: "length", label: "Blouse length", speech: "ब्लाउज़ की लंबाई", aliases: ["blouse length", "blouse ki lambai", "ब्लाउज की लंबाई", "ब्लाउज़ की लंबाई", "ब्लाउज लेंथ", "ब्लाउज़ लेंथ"] }
 ];
 
