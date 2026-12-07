@@ -67,9 +67,9 @@ const copy = {
     "जाँचें और सेव करें"
   ],
   "saveHelp": [
-    "To correct a value, say its name and new number. Say “Done,” then “Yes” to save.",
-    "కొలత మార్చాలంటే దాని పేరు, కొత్త సంఖ్య చెప్పండి. చివర్లో “అయిపోయింది”, ఆపై “అవును” అనండి.",
-    "नाप बदलने के लिए उसका नाम और नया नंबर बोलें। फिर “हो गया” और सेव करने के लिए “हाँ” कहें।"
+    "To correct a value, say its name and new number. Say “Done” to save a complete fitting.",
+    "కొలత మార్చాలంటే దాని పేరు, కొత్త సంఖ్య చెప్పండి. అన్ని కొలతలు పూర్తయ్యాక సేవ్ చేయడానికి “అయిపోయింది” అనండి.",
+    "नाप बदलने के लिए उसका नाम और नया नंबर बोलें। पूरी फिटिंग सेव करने के लिए “हो गया” कहें।"
   ],
   "guideNote": [
     "Talking between measurements? Say “Note this” before each one. Tap Hear reply to hear the prompt again.",
@@ -125,11 +125,6 @@ const copy = {
     "Save fitting",
     "ఫిట్టింగ్ సేవ్ చేయండి",
     "फिटिंग सेव करें"
-  ],
-  "confirm": [
-    "Confirm save",
-    "సేవ్ చేయడం ఖాయం చేయండి",
-    "सेव की पुष्टि करें"
   ],
   "soundOn": [
     "Sound on",

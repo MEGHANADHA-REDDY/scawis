@@ -268,6 +268,7 @@ function note(text, speech = text, hindi = text) {
 }
 
 function requestNext(fitting) {
+  if (fitting.pending?.type === "value") return fitting.pending.reply;
   const missing = fieldsFor(fitting.garment).filter(field => fitting.values[field.id] === undefined);
   if (missing.length) {
     return note(
@@ -280,9 +281,9 @@ function requestNext(fitting) {
     fitting.pending = { type: "name" };
     return note("Say the customer's name before saving.", "సేవ్ చేయడానికి కస్టమర్ పేరు చెప్పండి.", "सेव करने से पहले ग्राहक का नाम बोलें।");
   }
-  fitting.pending = { type: "save" };
-  const count = fitting.garment === "shirt" ? "seven" : "five";
-  return note(`Save all ${count} measurements for ${fitting.customer}?`, `${fitting.customer} కొలతలు సేవ్ చేయాలా?`, `${fitting.customer} के नाप सेव करें?`);
+  fitting.savedAt = new Date().toISOString();
+  fitting.pending = null;
+  return note("Fitting saved.", "కొలతలు సేవ్ అయ్యాయి.", "नाप सेव हो गए।");
 }
 
 function askAboutValues(field, values, wrongUnit) {
@@ -413,12 +414,9 @@ export function runTurn(fitting, transcript) {
     if (pending?.type === "name") return requestNext(fitting);
     return note(`Customer: ${name}`, `కస్టమర్ పేరు ${name}.`, `ग्राहक का नाम ${name}।`);
   }
+  // Allow a draft from an older version to finish its existing save prompt.
   if (pending?.type === "save") {
-    if (yes.has(command) || saveConfirmation.test(command) || (wantsSave && /^(?:save|సేవ్|కొలతలు|ఫిట్టింగ్|नाप|फिटिंग)(?: |$)/u.test(command))) {
-      fitting.savedAt = new Date().toISOString();
-      fitting.pending = null;
-      return note("Fitting saved.", "కొలతలు సేవ్ అయ్యాయి.", "नाप सेव हो गए।");
-    }
+    if (yes.has(command) || wantsSave) return requestNext(fitting);
     if (no.has(command)) {
       fitting.pending = null;
       return note("Draft kept. Continue when ready.", "కొలతలు అలాగే ఉంచాను.", "ड्राफ़्ट सुरक्षित है।" );
@@ -486,7 +484,12 @@ export function runTurn(fitting, transcript) {
     const queue = pending?.next ?? [];
     fitting.pending = null;
     const reply = continueQueue(fitting, queue, applyMeasurements(fitting, grouped.values()));
-    if (!finishAfterMeasurements || fitting.pending) return reply;
+    if (!finishAfterMeasurements) return reply;
+    if (fitting.pending?.type === "replace") {
+      fitting.pending.saveAfter = true;
+      return reply;
+    }
+    if (fitting.pending) return reply;
     const next = requestNext(fitting);
     return note(`${reply.text} ${next.text}`, `${reply.speech} ${next.speech}`, `${reply.hindi} ${next.hindi}`);
   }
@@ -500,7 +503,6 @@ export function runTurn(fitting, transcript) {
   if (reading.values.length) {
     return note("Which measurement is that? Say its name and the number.", "ఏ కొలత? కొలత పేరు, సంఖ్య చెప్పండి.", "कौन सा नाप? उसका नाम और नंबर बोलें।");
   }
-  if (pending?.type === "save") return requestNext(fitting);
   if (pending?.reply) return pending.reply;
   return note("Please repeat the measurement name and number.", "కొలత పేరు, సంఖ్య మళ్ళీ చెప్పండి.", "नाप का नाम और नंबर फिर से बोलें।");
 }

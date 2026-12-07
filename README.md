@@ -44,8 +44,7 @@ Select **Blouse** at the top right, then click **New fitting**. In Telugu it app
 | Shoulder sixteen, bust thirty-six, waist thirty, sleeve ten. | భుజం పదహారు, ఛాతీ ముప్పై ఆరు, నడుము ముప్పై, చేతి పొడవు పది. | कंधा सोलह, छाती छत्तीस, कमर तीस, बाजू की लंबाई दस। | Four fields fill automatically and the app reads back the values in inches. |
 | Done. | అయిపోయింది. | हो गया। | The app tells you blouse length is still needed. |
 | Blouse length fifteen. | బ్లౌజ్ పొడవు పదిహేను. | ब्लाउज़ की लंबाई पंद्रह। | The fifth field fills in. |
-| Done. | అయిపోయింది. | हो गया। | The app asks whether to save the fitting. |
-| Yes. | అవును. | हाँ। | A dated card appears under **Saved fittings**. |
+| Done. | అయిపోయింది. | हो गया। | A dated card appears under **Saved fittings**. |
 
 ### Find and reuse the fitting
 
@@ -55,8 +54,7 @@ Select **Blouse** at the top right, then click **New fitting**. In Telugu it app
 | Use this fitting for a new blouse. | ఈ కొలతలు కొత్త బ్లౌజ్ కోసం వాడండి. | ये नाप नए ब्लाउज़ के लिए इस्तेमाल करें। | The app copies the customer name and measurements into a new draft. If another draft is in progress, it asks before replacing it. |
 | Sleeve eleven inches. | చేతి పొడవు పదకొండు అంగుళాలు. | बाजू की लंबाई ग्यारह इंच। | The app asks whether to change the sleeve from **10** to **11 inches**. |
 | Yes. | అవును. | हाँ। | The new draft shows **11 inches**. |
-| Done. | అయిపోయింది. | हो गया। | The app asks whether to save the new fitting. |
-| Yes. | అవును. | हाँ। | The saved list now has both dated cards. The original sleeve is **10 in** and the new one is **11 in**. |
+| Done. | అయిపోయింది. | हो गया। | The saved list now has both dated cards. The original sleeve is **10 in** and the new one is **11 in**. |
 
 Say **“Show Anita’s last fitting”** to open the newest fitting directly. If a partial name matches different customers, the app still asks which record you want. If there is no match, it tells you and keeps your current draft. You can also open a card by tapping it and select **Use for a new blouse**.
 
@@ -70,7 +68,7 @@ Select **Men’s shirt** at the top right and click **New fitting**. Say **“Na
 | Telugu | మెడ పదిహేను, భుజం పద్దెనిమిది, ఛాతీ నలభై, నడుము ముప్పై ఆరు, చేతి పొడవు ఇరవై నాలుగు, షర్టు పొడవు ముప్పై, కఫ్ తొమ్మిది. |
 | Hindi | गला पंद्रह, कंधा अठारह, छाती चालीस, कमर छत्तीस, बाजू की लंबाई चौबीस, शर्ट की लंबाई तीस, कफ़ नौ। |
 
-Say **“Done”**, then **“Yes”** when prompted. The card is marked **Men’s shirt**. Say **“Show Rahul’s shirt fitting”** to filter out any blouse cards under the same name. Open a shirt card and say **“Use this fitting”** to copy it into a new shirt draft.
+Say **“Done”** to save. The card is marked **Men’s shirt**. Say **“Show Rahul’s shirt fitting”** to filter out any blouse cards under the same name. Open a shirt card and say **“Use this fitting”** to copy it into a new shirt draft.
 
 ### Try real fitting conversation
 

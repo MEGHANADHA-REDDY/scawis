@@ -321,7 +321,7 @@ function render() {
   byId("measurements").replaceChildren(...makeRows(values, garment, marks));
   const save = byId("save");
   save.hidden = !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
-  save.textContent = t(active?.pending?.type === "save" ? "confirm" : "save");
+  save.textContent = t("save");
   byId("sound").disabled = !canSpeak;
   byId("sound").textContent = t(canSpeak ? (state.sound ? "soundOn" : "soundOff") : "soundNone");
   byId("sound").setAttribute("aria-pressed", String(Boolean(canSpeak && state.sound)));
@@ -437,7 +437,7 @@ input.addEventListener("input", scheduleAutoSubmit);
 input.addEventListener("compositionend", scheduleAutoSubmit);
 
 byId("save").addEventListener("click", () => {
-  submitTurn(state.active?.pending?.type === "save" ? "yes" : "save");
+  submitTurn("save");
 });
 
 document.querySelectorAll("[data-lang]").forEach(button => {
