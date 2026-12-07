@@ -38,6 +38,15 @@ class FittingHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT / "app"), **kwargs)
 
+    def end_headers(self):
+        # Make browsers revalidate app files so a rebuilt app shows up on a normal refresh.
+        if self.command in ("GET", "HEAD") and "Cache-Control" not in self._headers_text():
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def _headers_text(self):
+        return b"".join(getattr(self, "_headers_buffer", [])).decode("latin-1")
+
     def do_POST(self):
         if self.path != "/api/speech":
             self.send_error(404)

@@ -127,12 +127,18 @@ function makeRows(values, garment, marks = {}) {
   });
 }
 
+// Only the drawing for the current garment is visible; ids repeat across garments.
+const visibleDiagram = () => document.querySelector("#diagram svg:not([hidden])");
+
 function highlightLine(id, on) {
-  document.querySelector(`#blouse [data-field="${id}"]`)?.classList.toggle("is-hover", on);
+  visibleDiagram()?.querySelector(`[data-field="${id}"]`)?.classList.toggle("is-hover", on);
 }
 
-function paintDiagram(values, marks) {
-  document.querySelectorAll("#blouse [data-field]").forEach(line => {
+function paintDiagram(garment, values, marks) {
+  document.querySelectorAll("#diagram svg[data-garment]").forEach(svg => {
+    svg.toggleAttribute("hidden", svg.dataset.garment !== garment);
+  });
+  visibleDiagram()?.querySelectorAll("[data-field]").forEach(line => {
     const id = line.dataset.field;
     line.classList.toggle("is-set", values[id] !== undefined);
     line.classList.toggle("is-next", marks.next === id);
@@ -296,7 +302,7 @@ function render() {
   document.querySelectorAll("[data-lang]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   });
-  document.querySelectorAll("[data-garment]").forEach(button => {
+  document.querySelectorAll("button[data-garment]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.garment === garment));
   });
   input.placeholder = t(isBlouse ? "placeholder" : `${garment}Placeholder`);
@@ -316,9 +322,8 @@ function render() {
   const ask = pending && (pending.type === "replace" || pending.type === "value") ? pending : undefined;
   const open = active && !active.savedAt;
   const next = open && !ask ? fields.find(field => values[field.id] === undefined)?.id : undefined;
-  const marks = { fresh, next, ask, diagram: isBlouse };
-  byId("blouse").toggleAttribute("hidden", !isBlouse);
-  if (isBlouse) paintDiagram(values, marks);
+  const marks = { fresh, next, ask, diagram: true };
+  paintDiagram(garment, values, marks);
   byId("customer").classList.toggle("is-placeholder", !active?.customer);
   const total = fields.length;
   const progress = { en: `${count} of ${total} measurements`, te: `${total} కొలతల్లో ${count} నమోదు అయ్యాయి`, hi: `${total} में से ${count} नाप दर्ज` };
@@ -502,7 +507,7 @@ document.querySelectorAll("[data-lang]").forEach(button => {
   });
 });
 
-document.querySelectorAll("[data-garment]").forEach(button => {
+document.querySelectorAll("button[data-garment]").forEach(button => {
   button.addEventListener("click", () => {
     const garment = button.dataset.garment;
     const active = state.active;

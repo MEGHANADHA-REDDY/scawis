@@ -90,7 +90,32 @@ button:disabled { opacity: .55; cursor: default; }
 .language-switch button:not([data-lang]) { padding: .55rem 1.15rem; }
 .fitting-switches { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem 1.5rem; padding-top: 1.25rem; }
 .fitting-switches .language-switch { margin-bottom: 0; }
-#blouse[hidden] { display: none; }
+
+/* garment switch: a tray of tabs with garment icons, unlike the language chips */
+.garment-switch { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.garment-switch > span { font: 500 .95rem var(--body); color: var(--moss); }
+.garment-switch > span::after { content: ":"; }
+.garment-switch .tray { display: inline-flex; padding: 4px; gap: 2px; border-radius: 14px; background: rgb(120 149 117 / .14); border: 1.5px solid var(--line); }
+.garment-switch button {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .9rem .5rem;
+  border: 0; border-radius: 10px; background: transparent; color: var(--moss); font-weight: 500;
+}
+.garment-switch button::before {
+  content: ""; width: 20px; height: 20px; flex: none; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+.garment-switch [data-garment="blouse"] { --icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%271.7%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M8 4 4 6 2 11l3 1 2-3v11h10V9l2 3 3-1-2-5-4-2q-4 5-8 0Z%27/%3E%3C/svg%3E"); }
+.garment-switch [data-garment="shirt"] { --icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%271.7%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M8 3 3 5 2 18h3l2-10v13h10V8l2 10h3L21 5l-5-2-4 4Z%27/%3E%3Cpath d=%27m8 3 2 5 2-1 2 1 2-5M12 7v14%27/%3E%3C/svg%3E"); }
+.garment-switch [data-garment="pants"] { --icon: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%271.7%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 3h12l1 18h-5l-2-12-2 12H5Z%27/%3E%3Cpath d=%27M6 6.5h12%27/%3E%3C/svg%3E"); }
+.garment-switch button:hover:not([aria-pressed="true"]) { color: var(--forest); background: rgb(246 247 236 / .6); }
+.garment-switch button[aria-pressed="true"] {
+  background: var(--paper); color: var(--forest); font-weight: 600;
+  box-shadow: 0 1px 0 #fff inset, 0 4px 12px -6px rgb(47 63 45 / .45);
+}
+.garment-switch button[aria-pressed="true"]::before { background: var(--sage); }
+.garment-switch button { position: relative; }
+.garment-switch button[aria-pressed="true"]::after { content: ""; position: absolute; left: .7rem; right: .7rem; bottom: 3px; border-bottom: 1.5px dashed var(--sage); }
+.garment-svg[hidden] { display: none; }
 h1 { font: 600 clamp(2.4rem, 6.5vw, 4.2rem)/1.02 var(--display); letter-spacing: -.025em; font-variation-settings: "SOFT" 100; }
 .lede { margin-top: .6rem; font-size: 1.12rem; color: var(--moss); max-width: 38ch; }
 
@@ -215,17 +240,20 @@ dl { margin: 1.1rem 0 0; }
 .card-top { display: grid; grid-template-columns: 1fr auto; gap: 1.2rem; align-items: center; margin-top: .4rem; }
 .card-who { min-width: 0; }
 #customer.is-placeholder { color: #9aa58c; font-style: italic; font-size: clamp(1.3rem, 3vw, 1.6rem); }
-.blouse { width: 118px; height: auto; overflow: visible; }
+.diagram { display: grid; place-items: center; }
+.garment-svg { width: 118px; height: auto; overflow: visible; }
+.b-detail { fill: none; stroke: var(--sage); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.b-button { fill: var(--sage); }
 .b-body { fill: var(--ivory); stroke: var(--sage); stroke-width: 1.4; stroke-linejoin: round; }
-.m-line line { stroke: var(--line); stroke-width: 1.6; stroke-dasharray: 3 3; stroke-linecap: round; transition: stroke .3s; }
+.m-line :is(line, path) { fill: none;  stroke: var(--line); stroke-width: 1.6; stroke-dasharray: 3 3; stroke-linecap: round; transition: stroke .3s; }
 .m-line circle { fill: var(--line); transition: fill .3s; }
-.m-line.is-set line { stroke: var(--forest); stroke-dasharray: none; }
+.m-line.is-set :is(line, path) { stroke: var(--forest); stroke-dasharray: none; }
 .m-line.is-set circle { fill: var(--thread); }
-.m-line.is-next line { stroke: var(--sage); stroke-width: 2; animation: march 1s linear infinite; }
+.m-line.is-next :is(line, path) { stroke: var(--sage); stroke-width: 2; animation: march 1s linear infinite; }
 .m-line.is-next circle { fill: var(--sage); }
-.m-line.is-ask line { stroke: var(--thread); stroke-width: 2.2; stroke-dasharray: 4 3; animation: march .8s linear infinite; }
+.m-line.is-ask :is(line, path) { stroke: var(--thread); stroke-width: 2.2; stroke-dasharray: 4 3; animation: march .8s linear infinite; }
 .m-line.is-ask circle { fill: var(--thread); }
-.m-line.is-hover line { stroke-width: 3; }
+.m-line.is-hover :is(line, path) { stroke-width: 3; }
 .m-line.is-fresh { animation: pop .6s cubic-bezier(.2,.9,.3,1.4); transform-box: fill-box; transform-origin: center; }
 @keyframes march { to { stroke-dashoffset: -14; } }
 @keyframes pop { 0% { transform: scale(.6); opacity: .2; } 100% { transform: scale(1); opacity: 1; } }
@@ -276,7 +304,7 @@ form:focus-within kbd.hint { visibility: hidden; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 14px); } }
 
 @media (max-width: 760px) {
-  .blouse { width: 92px; }
+  .garment-svg { width: 92px; }
   .card-top { gap: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
