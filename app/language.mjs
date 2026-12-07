@@ -9,6 +9,23 @@ const copy = {
     "బ్లౌజ్ కొలతలు",
     "ब्लाउज़ की फिटिंग"
   ],
+  "shirtTitle": ["Men’s shirt fitting", "పురుషుల షర్టు కొలతలు", "पुरुषों की शर्ट की फिटिंग"],
+  "garment": ["Garment", "దుస్తులు", "कपड़ा"],
+  "blouse": ["Blouse", "బ్లౌజ్", "ब्लाउज़"],
+  "shirt": ["Men’s shirt", "పురుషుల షర్టు", "पुरुषों की शर्ट"],
+  "shirtSample": [
+    "“Neck fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine.”",
+    "“మెడ పదిహేను, భుజం పద్దెనిమిది, ఛాతీ నలభై, నడుము ముప్పై ఆరు, చేతి పొడవు ఇరవై నాలుగు, షర్టు పొడవు ముప్పై, కఫ్ తొమ్మిది.”",
+    "“गला पंद्रह, कंधा अठारह, छाती चालीस, कमर छत्तीस, बाजू की लंबाई चौबीस, शर्ट की लंबाई तीस, कफ़ नौ।”"
+  ],
+  "shirtPlaceholder": ["Neck fifteen, chest forty", "మెడ పదిహేను, ఛాతీ నలభై", "गला पंद्रह, छाती चालीस"],
+  "switchGarment": ["Switch garments and discard the current draft?", "దుస్తుల రకాన్ని మార్చి ప్రస్తుత డ్రాఫ్ట్‌ను తొలగించాలా?", "कपड़ा बदलकर मौजूदा ड्राफ़्ट हटाएँ?"],
+  "reuseShirt": ["Use for a new shirt", "కొత్త షర్టు కోసం వాడండి", "नई शर्ट के लिए इस्तेमाल करें"],
+  "shirtReuseHelp": [
+    "Open a saved shirt card and say “Use this fitting” to copy its measurements.",
+    "షర్టు ఫిట్టింగ్ తెరిచి “ఈ ఫిట్టింగ్ మళ్ళీ వాడండి” అని చెప్పండి.",
+    "सेव की गई शर्ट की फिटिंग खोलें और कहें, “यह फिटिंग दोबारा इस्तेमाल करें।”"
+  ],
   "intro": [
     "Speak the measurements as you take them.",
     "కొలతలు తీసుకుంటూనే చెప్పండి.",

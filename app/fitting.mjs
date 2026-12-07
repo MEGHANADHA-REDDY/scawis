@@ -31,6 +31,20 @@ fields.forEach((field, index) => {
   field.aliases.push(field.hindi);
   field.aliases.push(...teluguFields[index]);
 });
+const [shoulder, bust, waist, sleeve] = fields;
+const shirtFields = [
+  { id: "neck", label: "Neck", speech: "మెడ", hindi: "गला", aliases: ["neck", "collar", "neck size", "మెడ", "కాలర్", "गला", "गर्दन", "कॉलर", "gala", "gardan"] },
+  shoulder,
+  { ...bust, label: "Chest" },
+  waist,
+  sleeve,
+  { id: "length", label: "Shirt length", speech: "షర్టు పొడవు", hindi: "शर्ट की लंबाई", aliases: ["shirt length", "shirt ki lambai", "shirt ki lambayi", "షర్టు పొడవు", "షర్ట్ పొడవు", "చొక్కా పొడవు", "शर्ट की लंबाई", "शर्ट की लम्बाई", "कमीज़ की लंबाई", "कमीज की लंबाई"] },
+  { id: "cuff", label: "Cuff", speech: "కఫ్", hindi: "कफ़", aliases: ["cuff", "cuffs", "wrist", "cuff size", "కఫ్", "మణికట్టు", "कफ़", "कफ", "कलाई", "kalai"] }
+];
+
+export function fieldsFor(garment) {
+  return garment === "shirt" ? shirtFields : fields;
+}
 const teluguNumbers = "ఒకటి రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది పదకొండు పన్నెండు పదమూడు పద్నాలుగు పదిహేను పదహారు పదిహేడు పద్దెనిమిది పంతొమ్మిది ఇరవై ఇరవైఒకటి ఇరవైరెండు ఇరవైమూడు ఇరవైనాలుగు ఇరవైఐదు ఇరవైఆరు ఇరవైఏడు ఇరవైఎనిమిది ఇరవైతొమ్మిది ముప్పై ముప్పైఒకటి ముప్పైరెండు ముప్పైమూడు ముప్పైనాలుగు ముప్పైఐదు ముప్పైఆరు ముప్పైఏడు ముప్పైఎనిమిది ముప్పైతొమ్మిది నలభై నలభైఒకటి నలభైరెండు నలభైమూడు నలభైనాలుగు నలభైఐదు నలభైఆరు నలభైఏడు నలభైఎనిమిది నలభైతొమ్మిది యాభై".split(" ");
 const hindi = [
   ["ek", "एक"], ["do", "दो"], ["teen", "tin", "तीन"], ["char", "chaar", "चार"],
@@ -110,9 +124,13 @@ function measurementTokens(text) {
   return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+|[.,!?;।。\n]/gu) ?? [];
 }
 
-const aliases = fields.flatMap(field =>
-  field.aliases.map(alias => ({ field, words: tokenize(alias) }))
-).sort((a, b) => b.words.length - a.words.length);
+const aliasesByGarment = Object.fromEntries(["blouse", "shirt"].map(garment => [
+  garment,
+  fieldsFor(garment).flatMap(field =>
+    field.aliases.map(alias => ({ field, words: tokenize(alias) }))
+  ).sort((a, b) => b.words.length - a.words.length)
+]));
+const aliasesFor = garment => garment === "shirt" ? aliasesByGarment.shirt : aliasesByGarment.blouse;
 
 function readWhole(words, index) {
   const word = words[index];
@@ -203,7 +221,7 @@ function readMeasurement({ words, before = [] }) {
   return { values: (historical || question) && !corrected ? [] : [...new Set(values)], wrongUnit, corrected };
 }
 
-function splitMeasurements(words) {
+function splitMeasurements(words, aliases) {
   const chunks = [];
   let leadEnd = words.length;
   let clauseStart = 0;
@@ -228,16 +246,17 @@ function splitMeasurements(words) {
   return { chunks, lead: words.slice(0, leadEnd) };
 }
 
-function fieldById(id) {
-  return fields.find(field => field.id === id);
+function fieldById(fitting, id) {
+  return fieldsFor(fitting.garment).find(field => field.id === id);
 }
 
 const askValue = field => `${field.speech} ఎన్ని అంగుళాలు?`;
 
-export function newFitting() {
+export function newFitting(garment = "blouse") {
   return {
     id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
     customer: "",
+    garment,
     values: {},
     pending: null,
     savedAt: null
@@ -249,7 +268,7 @@ function note(text, speech = text, hindi = text) {
 }
 
 function requestNext(fitting) {
-  const missing = fields.filter(field => fitting.values[field.id] === undefined);
+  const missing = fieldsFor(fitting.garment).filter(field => fitting.values[field.id] === undefined);
   if (missing.length) {
     return note(
       `Still needed: ${missing.map(field => field.label).join(", ")}.`,
@@ -262,7 +281,8 @@ function requestNext(fitting) {
     return note("Say the customer's name before saving.", "సేవ్ చేయడానికి కస్టమర్ పేరు చెప్పండి.", "सेव करने से पहले ग्राहक का नाम बोलें।");
   }
   fitting.pending = { type: "save" };
-  return note(`Save all five measurements for ${fitting.customer}?`, `${fitting.customer} కొలతలు సేవ్ చేయాలా?`, `${fitting.customer} के नाप सेव करें?`);
+  const count = fitting.garment === "shirt" ? "seven" : "five";
+  return note(`Save all ${count} measurements for ${fitting.customer}?`, `${fitting.customer} కొలతలు సేవ్ చేయాలా?`, `${fitting.customer} के नाप सेव करें?`);
 }
 
 function askAboutValues(field, values, wrongUnit) {
@@ -339,7 +359,7 @@ function continueQueue(fitting, next, reply) {
 const namePrefix = /^(?:(?:కస్టమర్|customer|kastamar|ग्राहक|कस्टमर|grahak)(?:\s+(?:का|ka))?\s+)?(?:పేరు|name|peru|peeru|नाम|naam)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే)\s+)?/iu;
 const markerPattern = "కొలత రాయండి|కొలత రాయి|note karo|kolata rayi|note this|नोट करो";
 
-function readCustomer(transcript) {
+function readCustomer(transcript, aliases) {
   const prefix = transcript.match(namePrefix);
   if (!prefix) return null;
   const content = transcript.slice(prefix[0].length);
@@ -364,23 +384,24 @@ export function runTurn(fitting, transcript) {
   if (!fitting || fitting.savedAt) {
     return note("Start a new fitting first.", "ముందుగా కొత్త ఫిట్టింగ్ మొదలుపెట్టండి.", "पहले नई फिटिंग शुरू करें।");
   }
+  const aliases = aliasesFor(fitting.garment);
   const end = transcript.match(finishAtEnd);
   const finishAfterMeasurements = Boolean(end && end.index > 0);
   if (finishAfterMeasurements) transcript = transcript.slice(0, end.index).trim();
   // Flow can hear చేతి పొడవు as ఛాతి పొడవు. Disambiguate when bust is separately named.
-  if (/(?:ఛాతి|ఛాతీ|చాతి|చాతీ|బస్ట్)\s+(?!పొడవు)[\p{L}\p{Nd}]/u.test(transcript)) {
+  if (fitting.garment !== "shirt" && /(?:ఛాతి|ఛాతీ|చాతి|చాతీ|బస్ట్)\s+(?!పొడవు)[\p{L}\p{Nd}]/u.test(transcript)) {
     transcript = transcript.replace(/(?:ఛాతి|ఛాతీ|చాతి|చాతీ)\s+పొడవు/gu, "చేతి పొడవు");
   }
   const words = tokenize(transcript);
   const command = words.join(" ");
   const pending = fitting.pending;
   const wantsSave = finish.has(command) || saveConfirmation.test(command);
-  const named = readCustomer(transcript.trim());
+  const named = readCustomer(transcript.trim(), aliases);
   if (named || (pending?.type === "name" && !wantsSave)) {
     const name = (named?.name ?? transcript).trim().replace(/[.!?।]+$/u, "")
       .replace(/\s+(?:है|hai)$/iu, "");
     if (!/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]{0,59}$/u.test(name) ||
-        yes.has(command) || no.has(command) || splitMeasurements(tokenize(name)).chunks.length) {
+        yes.has(command) || no.has(command) || splitMeasurements(tokenize(name), aliases).chunks.length) {
       return note("Please say just the customer's name.", "కస్టమర్ పేరు మాత్రమే చెప్పండి.", "केवल ग्राहक का नाम बोलें।");
     }
     fitting.customer = name;
@@ -406,7 +427,7 @@ export function runTurn(fitting, transcript) {
   if (pending?.type === "replace") {
     if (wantsSave) {
       pending.saveAfter = true;
-      const field = fieldById(pending.id);
+      const field = fieldById(fitting, pending.id);
       const previous = fitting.values[pending.id];
       return note(
         `Before saving: change ${field.label.toLowerCase()} from ${previous} to ${pending.value} inches? Say yes or no.`,
@@ -415,7 +436,7 @@ export function runTurn(fitting, transcript) {
       );
     }
     if (yes.has(command)) {
-      const field = fieldById(pending.id);
+      const field = fieldById(fitting, pending.id);
       fitting.values[pending.id] = pending.value;
       fitting.pending = null;
       const reply = continueQueue(fitting, pending.next ?? [], note(
@@ -444,10 +465,10 @@ export function runTurn(fitting, transcript) {
   const markers = new RegExp(markerPattern, "giu");
   const marked = transcript.split(markers);
   const { chunks, lead } = marked.length === 1
-    ? splitMeasurements(measurementTokens(transcript))
+    ? splitMeasurements(measurementTokens(transcript), aliases)
     : { chunks: marked.slice(1).flatMap(segment => {
       const firstClause = segment.split(/[!?।。\n]|\.(?!\p{Nd})/u)[0];
-      const parsed = splitMeasurements(measurementTokens(firstClause)).chunks;
+      const parsed = splitMeasurements(measurementTokens(firstClause), aliases).chunks;
       return parsed.slice(0, 1);
     }), lead: [] };
   if (chunks.length) {
@@ -473,7 +494,7 @@ export function runTurn(fitting, transcript) {
   if (pending?.type === "value" && reading.values.length) {
     fitting.pending = null;
     return continueQueue(fitting, pending.next ?? [], applyMeasurements(fitting, [
-      { field: fieldById(pending.id), ...reading }
+      { field: fieldById(fitting, pending.id), ...reading }
     ]));
   }
   if (reading.values.length) {

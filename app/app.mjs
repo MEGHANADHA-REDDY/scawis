@@ -1,7 +1,7 @@
-import { fields, fittingConfirmation, newFitting, runTurn } from "./fitting.mjs";
+import { fieldsFor, fittingConfirmation, newFitting, runTurn } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
-import { findFittings, fittingLookupName, fittingLookupWantsLatest, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
+import { findFittings, fittingLookup, fittingLookupWantsLatest, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -96,8 +96,8 @@ function say(reply) {
 }
 
 // marks: { fresh: Set of field ids just changed, next: id, ask: pending question about a field }
-function makeRows(values, marks = {}) {
-  return fields.map(field => {
+function makeRows(values, garment, marks = {}) {
+  return fieldsFor(garment).map(field => {
     const row = document.createElement("div");
     const known = values[field.id] !== undefined;
     row.className = known ? "measurement is-set" : "measurement";
@@ -176,7 +176,8 @@ function renderHistory() {
     heading.append(initial);
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = (lookup?.choosing ? `${index + 1}. ` : "") + (fitting.customer || "—");
+    const garment = fitting.garment ?? "blouse";
+    who.textContent = `${lookup?.choosing ? `${index + 1}. ` : ""}${fitting.customer || "—"} · ${t(garment)}`;
     const when = document.createElement("time");
     when.dateTime = fitting.savedAt;
     when.textContent = new Date(fitting.savedAt).toLocaleString(`${lang}-IN`, { dateStyle: "medium", timeStyle: "short" });
@@ -188,10 +189,10 @@ function renderHistory() {
       pendingReuse = undefined;
     });
     const list = document.createElement("dl");
-    list.append(...makeRows(fitting.values));
+    list.append(...makeRows(fitting.values, garment));
     const reuse = document.createElement("button");
     reuse.type = "button";
-    reuse.textContent = t("reuse");
+    reuse.textContent = t(garment === "shirt" ? "reuseShirt" : "reuse");
     reuse.addEventListener("click", () => {
       if (hasOfflineVoice) primePlayback();
       selectedSavedId = fitting.id;
@@ -215,10 +216,11 @@ function openLookupRecord(record) {
 }
 
 function lookupTurn(transcript) {
-  const name = fittingLookupName(transcript);
-  if (name !== null) {
+  const query = fittingLookup(transcript);
+  if (query) {
+    const { name, garment } = query;
     selectedSavedId = undefined;
-    const records = findFittings(state.saved, name);
+    const records = findFittings(state.saved, name, garment);
     lookup = { records, choosing: historyNeedsChoice(records, fittingLookupWantsLatest(transcript)) };
     if (!records.length) {
       return {
@@ -247,7 +249,8 @@ function lookupTurn(transcript) {
 }
 
 function copySavedFitting(record) {
-  state.active = { ...newFitting(), customer: record.customer ?? "", values: { ...record.values } };
+  state.garment = record.garment ?? "blouse";
+  state.active = { ...newFitting(state.garment), customer: record.customer ?? "", values: { ...record.values } };
   pendingReuse = undefined;
   lookup = undefined;
   selectedSavedId = undefined;
@@ -271,18 +274,26 @@ function requestReuse(record) {
 }
 
 function render() {
+  const active = state.active;
+  const garment = active?.garment ?? state.garment ?? "blouse";
+  const isShirt = garment === "shirt";
+  const fields = fieldsFor(garment);
+  const garmentCopy = { title: "shirtTitle", sample: "shirtSample", reuseHelp: "shirtReuseHelp" };
   document.documentElement.lang = lang;
-  document.title = `Bolkar Fit · ${t("title")}`;
+  document.title = `Bolkar Fit · ${t(isShirt ? "shirtTitle" : "title")}`;
   document.querySelectorAll("[data-copy]").forEach(element => {
-    element.textContent = t(element.dataset.copy);
+    const key = element.dataset.copy;
+    element.textContent = t(isShirt ? garmentCopy[key] ?? key : key);
   });
   document.querySelector(".language-switch").setAttribute("aria-label", t("language"));
   byId("language-label").textContent = t("language");
   document.querySelectorAll("[data-lang]").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   });
-  input.placeholder = t("placeholder");
-  const active = state.active;
+  document.querySelectorAll("[data-garment]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.garment === garment));
+  });
+  input.placeholder = t(isShirt ? "shirtPlaceholder" : "placeholder");
   byId("customer").textContent = active?.customer || t("customer");
   const values = active?.values ?? {};
   const count = fields.filter(field => values[field.id] !== undefined).length;
@@ -297,15 +308,17 @@ function render() {
   const ask = pending && (pending.type === "replace" || pending.type === "value") ? pending : undefined;
   const open = active && !active.savedAt;
   const next = open && !ask ? fields.find(field => values[field.id] === undefined)?.id : undefined;
-  const marks = { fresh, next, ask, diagram: true };
-  paintDiagram(values, marks);
+  const marks = { fresh, next, ask, diagram: !isShirt };
+  byId("blouse").toggleAttribute("hidden", isShirt);
+  if (!isShirt) paintDiagram(values, marks);
   byId("customer").classList.toggle("is-placeholder", !active?.customer);
   const total = fields.length;
   const progress = { en: `${count} of ${total} measurements`, te: `${total} కొలతల్లో ${count} నమోదు అయ్యాయి`, hi: `${total} में से ${count} नाप दर्ज` };
   byId("progress").textContent = progress[lang];
   byId("meter").setAttribute("aria-label", progress[lang]);
+  byId("meter").max = total;
   byId("meter").value = count;
-  byId("measurements").replaceChildren(...makeRows(values, marks));
+  byId("measurements").replaceChildren(...makeRows(values, garment, marks));
   const save = byId("save");
   save.hidden = !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
   save.textContent = t(active?.pending?.type === "save" ? "confirm" : "save");
@@ -321,7 +334,7 @@ byId("new").addEventListener("click", () => {
     const okay = window.confirm(t("discard"));
     if (!okay) return;
   }
-  state.active = newFitting();
+  state.active = newFitting(state.garment);
   lookup = undefined;
   selectedSavedId = undefined;
   pendingReuse = undefined;
@@ -437,6 +450,29 @@ document.querySelectorAll("[data-lang]").forEach(button => {
     persist();
     render();
     showReply(lastReply);
+  });
+});
+
+document.querySelectorAll("[data-garment]").forEach(button => {
+  button.addEventListener("click", () => {
+    const garment = button.dataset.garment;
+    const active = state.active;
+    if (garment === (active?.garment ?? state.garment ?? "blouse")) return;
+    if (active && !active.savedAt && (active.customer || Object.keys(active.values).length || active.pending) &&
+        !window.confirm(t("switchGarment"))) return;
+    clearTimeout(autoSubmitTimer);
+    input.value = "";
+    speechEngine?.cancel();
+    cancelPlayback();
+    state.garment = garment;
+    state.active = null;
+    pendingReuse = undefined;
+    selectedSavedId = undefined;
+    lookup = undefined;
+    lastReply = undefined;
+    persist();
+    render();
+    showReply();
   });
 });
 

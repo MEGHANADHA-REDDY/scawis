@@ -1,6 +1,6 @@
 # Bolkar Fit
 
-Bolkar Fit is a voice-first blouse fitting notebook for independent tailors. A tailor can call out measurements while holding the tape, hear the values back, and save a dated card under the customer's name. When the customer returns, the tailor can find the old card by voice and use it for a new order.
+Bolkar Fit is a voice-first notebook for blouse and men’s shirt fittings. A tailor can call out measurements while holding the tape, hear the values back, and save a dated card under the customer's name. When the customer returns, the tailor can find the old card by voice and use it for a new order.
 
 Bolkar Fit was built for **India Runs on Voice** in the **Livelihoods and small business** track. It supports **English, Telugu, and Hindi**.
 
@@ -36,7 +36,7 @@ Pick one language and use its column throughout. Dictate one row at a time, stop
 
 ### Record a fitting
 
-Click **New fitting**. In Telugu it appears as **కొత్త ఫిట్టింగ్** and in Hindi as **नई फिटिंग**.
+Select **Blouse** at the top right, then click **New fitting**. In Telugu it appears as **కొత్త ఫిట్టింగ్** and in Hindi as **नई फिटिंग**.
 
 | English | తెలుగు | हिन्दी | What happens |
 | --- | --- | --- | --- |
@@ -59,6 +59,18 @@ Click **New fitting**. In Telugu it appears as **కొత్త ఫిట్ట
 | Yes. | అవును. | हाँ। | The saved list now has both dated cards. The original sleeve is **10 in** and the new one is **11 in**. |
 
 Say **“Show Anita’s last fitting”** to open the newest fitting directly. If a partial name matches different customers, the app still asks which record you want. If there is no match, it tells you and keeps your current draft. You can also open a card by tapping it and select **Use for a new blouse**.
+
+### Record a men’s shirt
+
+Select **Men’s shirt** at the top right and click **New fitting**. Say **“Name Rahul”**, then dictate the seven measurements in one turn or in smaller groups:
+
+| Language | Sample dictation |
+| --- | --- |
+| English | Neck fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine. |
+| Telugu | మెడ పదిహేను, భుజం పద్దెనిమిది, ఛాతీ నలభై, నడుము ముప్పై ఆరు, చేతి పొడవు ఇరవై నాలుగు, షర్టు పొడవు ముప్పై, కఫ్ తొమ్మిది. |
+| Hindi | गला पंद्रह, कंधा अठारह, छाती चालीस, कमर छत्तीस, बाजू की लंबाई चौबीस, शर्ट की लंबाई तीस, कफ़ नौ। |
+
+Say **“Done”**, then **“Yes”** when prompted. The card is marked **Men’s shirt**. Say **“Show Rahul’s shirt fitting”** to filter out any blouse cards under the same name. Open a shirt card and say **“Use this fitting”** to copy it into a new shirt draft.
 
 ### Try real fitting conversation
 

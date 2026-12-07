@@ -65,6 +65,9 @@ button:disabled { opacity: .55; cursor: default; }
 .language-switch span { font: 500 .7rem var(--mono); letter-spacing: var(--track); text-transform: uppercase; color: var(--moss); padding-inline: .7rem .3rem; }
 .language-switch button { border: 0; background: transparent; padding: .35rem .9rem; }
 .language-switch button[aria-pressed="true"] { background: var(--sage); color: #fff; }
+.fitting-switches { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem 1rem; padding-top: 1.25rem; }
+.fitting-switches .language-switch { margin-bottom: 0; }
+#blouse[hidden] { display: none; }
 h1 { font: 600 clamp(2.4rem, 6.5vw, 4.2rem)/1.02 var(--display); letter-spacing: -.025em; font-variation-settings: "SOFT" 100; }
 .lede { margin-top: .6rem; font-size: 1.12rem; color: var(--moss); max-width: 38ch; }
 
