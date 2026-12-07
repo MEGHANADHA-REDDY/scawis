@@ -61,11 +61,34 @@ button:disabled { opacity: .55; cursor: default; }
 
 /* ---------- intro ---------- */
 .intro { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: 2.4rem 0 1.6rem; }
-.language-switch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .2rem; padding: .25rem; border-radius: 999px; background: var(--paper); border: 1.5px solid var(--line); margin-bottom: 1.4rem; }
-.language-switch span { font: 500 .7rem var(--mono); letter-spacing: var(--track); text-transform: uppercase; color: var(--moss); padding-inline: .7rem .3rem; }
-.language-switch button { border: 0; background: transparent; padding: .35rem .9rem; }
-.language-switch button[aria-pressed="true"] { background: var(--sage); color: #fff; }
-.fitting-switches { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .5rem 1rem; padding-top: 1.25rem; }
+/* language chips: script letter + name; the chosen one is "stitched" */
+.language-switch { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1.5rem; }
+.language-switch span { font: 500 .95rem var(--body); color: var(--moss); margin-inline-end: .35rem; }
+.language-switch span::after { content: ":"; }
+.language-switch button {
+  position: relative; display: inline-flex; align-items: center; gap: .55rem;
+  padding: .3rem 1rem .3rem .3rem; border: 1.5px solid var(--line); border-radius: 999px;
+  background: var(--paper); font-weight: 500; color: var(--forest);
+}
+.language-switch button::before {
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--ivory); color: var(--forest); font: 600 1rem/1 var(--display);
+  transition: background .2s, color .2s;
+}
+.language-switch [data-lang="en"]::before { content: "Aa"; font-family: "Fraunces", Georgia, serif; font-size: .85rem; }
+.language-switch [data-lang="te"]::before { content: "అ"; font-family: "Hind Guntur", sans-serif; }
+.language-switch [data-lang="hi"]::before { content: "अ"; font-family: "Hind", sans-serif; }
+.language-switch button:hover:not([aria-pressed="true"]) { border-color: var(--sage); background: #fff; }
+.language-switch button:hover:not([aria-pressed="true"])::before { background: var(--sage-soft); }
+.language-switch button[aria-pressed="true"] {
+  background: var(--forest); border-color: var(--forest); color: var(--paper);
+  outline: 1.5px dashed rgb(246 247 236 / .4); outline-offset: -5px;
+  box-shadow: 0 8px 18px -10px rgb(47 63 45 / .7);
+}
+.language-switch button[aria-pressed="true"]::before { background: var(--sage); color: #fff; }
+.language-switch button[aria-pressed="true"]:focus-visible { outline: 3px solid var(--thread); outline-offset: 3px; }
+.language-switch button:not([data-lang]) { padding: .55rem 1.15rem; }
+.fitting-switches { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .75rem 1.5rem; padding-top: 1.25rem; }
 .fitting-switches .language-switch { margin-bottom: 0; }
 #blouse[hidden] { display: none; }
 h1 { font: 600 clamp(2.4rem, 6.5vw, 4.2rem)/1.02 var(--display); letter-spacing: -.025em; font-variation-settings: "SOFT" 100; }
@@ -184,7 +207,7 @@ dl { margin: 1.1rem 0 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-:is(:lang(te), :lang(hi)) :is(label, .reply strong, .brand span, .language-switch span, .tag) { font-size: .88rem; text-transform: none; }
+:is(:lang(te), :lang(hi)) :is(label, .reply strong, .brand span, .tag) { font-size: .88rem; text-transform: none; }
 
 /* ================= details pass ================= */
 
