@@ -133,6 +133,11 @@ input:focus { outline: none; border-color: var(--sage); box-shadow: 0 0 0 4px rg
 .tag { position: relative; padding: .2rem .8rem .2rem 1.35rem; border-radius: 4px 999px 999px 4px; background: var(--ivory); border: 1.5px solid var(--line); font: 500 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--moss); }
 .tag::before { content: ""; position: absolute; left: .5rem; top: 50%; width: .4rem; height: .4rem; margin-top: -.2rem; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--sage); }
 #customer { margin-top: 1rem; font: 400 clamp(1.8rem, 4vw, 2.4rem)/1.1 var(--display); letter-spacing: -.02em; min-height: 1.1em; }
+#edit-name { margin-top: .5rem; }
+#name-editor { margin: .65rem 0; }
+#name-editor[hidden] { display: none; }
+.name-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+#name-error:empty { display: none; }
 .meter-row { margin-top: .8rem; }
 #progress { margin-top: .4rem; color: var(--moss); font-size: .9rem; }
 progress { -webkit-appearance: none; appearance: none; width: 100%; height: 12px; border: 0; border-radius: 999px; background: var(--sage-soft); overflow: hidden; display: block; }

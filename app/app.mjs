@@ -1,4 +1,4 @@
-import { fieldsFor, fittingConfirmation, newFitting, runTurn } from "./fitting.mjs";
+import { customerNameError, fieldsFor, fittingConfirmation, newFitting, runTurn, updateCustomerName } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
@@ -14,6 +14,7 @@ let lastReply;
 let lookup;
 let selectedSavedId;
 let pendingReuse;
+let editingName;
 let storageAvailable = true;
 let lastRender = { id: undefined, values: {} };
 let justSavedId;
@@ -198,7 +199,11 @@ function renderHistory() {
       selectedSavedId = fitting.id;
       showTurn(requestReuse(fitting));
     });
-    entry.append(heading, list, reuse);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = t("editName");
+    edit.addEventListener("click", () => openNameEditor(fitting));
+    entry.append(heading, list, reuse, edit);
     history.append(entry);
   });
   justSavedId = undefined;
@@ -249,6 +254,7 @@ function lookupTurn(transcript) {
 }
 
 function copySavedFitting(record) {
+  editingName = undefined;
   state.garment = record.garment ?? "blouse";
   state.active = { ...newFitting(state.garment), customer: record.customer ?? "", values: { ...record.values } };
   pendingReuse = undefined;
@@ -295,6 +301,8 @@ function render() {
   });
   input.placeholder = t(isBlouse ? "placeholder" : `${garment}Placeholder`);
   byId("customer").textContent = active?.customer || t("customer");
+  byId("name-editor").hidden = !editingName;
+  byId("edit-name").hidden = !active || Boolean(active.savedAt || editingName);
   const values = active?.values ?? {};
   const count = fields.filter(field => values[field.id] !== undefined).length;
   byId("badge").textContent = t(active?.savedAt ? "saved" : active ? "progress" : "empty");
@@ -335,6 +343,7 @@ byId("new").addEventListener("click", () => {
     if (!okay) return;
   }
   state.active = newFitting(state.garment);
+  editingName = undefined;
   lookup = undefined;
   selectedSavedId = undefined;
   pendingReuse = undefined;
@@ -389,6 +398,55 @@ function showTurn(reply, browseHistory = false) {
   if (browseHistory) byId("history-panel").scrollIntoView({ block: "nearest" });
 }
 
+function persistFitting() {
+  const active = state.active;
+  if (active?.savedAt && !state.saved.some(fitting => fitting.id === active.id)) {
+    state.saved.unshift(active);
+    lookup = undefined;
+    selectedSavedId = active.id;
+    justSavedId = active.id;
+    showToast([t("savedToast"), active.customer].filter(Boolean).join(" · "));
+  }
+  persist();
+}
+
+function openNameEditor(record) {
+  if (!record) return;
+  clearTimeout(autoSubmitTimer);
+  if (hasOfflineVoice) primePlayback();
+  editingName = record;
+  byId("name-error").textContent = "";
+  const nameInput = byId("name-input");
+  nameInput.value = record.customer ?? "";
+  render();
+  nameInput.focus();
+  nameInput.select();
+}
+
+byId("edit-name").addEventListener("click", () => openNameEditor(state.active));
+byId("cancel-name").addEventListener("click", () => {
+  editingName = undefined;
+  render();
+  input.focus();
+});
+byId("name-editor").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!editingName) return;
+  const name = byId("name-input").value.normalize("NFC").trim();
+  const error = customerNameError(name, lang);
+  if (error) {
+    byId("name-error").textContent = replyText(error);
+    return;
+  }
+  const edited = editingName;
+  editingName = undefined;
+  const reply = updateCustomerName(edited, name);
+  if (edited.savedAt) lookup = undefined;
+  if (state.active?.id === edited.id) state.active.customer = name;
+  persistFitting();
+  showTurn(reply);
+});
+
 function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim()) return;
@@ -407,17 +465,8 @@ function submitTurn(transcript) {
   }
   const active = state.active;
   const found = lookupTurn(transcript);
-  const reply = found ?? runTurn(active, transcript);
-  if (!found) {
-    if (active?.savedAt && !state.saved.some(fitting => fitting.id === active.id)) {
-      state.saved.unshift(active);
-      lookup = undefined;
-      selectedSavedId = active.id;
-      justSavedId = active.id;
-      showToast([t("savedToast"), active.customer].filter(Boolean).join(" · "));
-    }
-    persist();
-  }
+  const reply = found ?? runTurn(active, transcript, lang);
+  if (!found) persistFitting();
   showTurn(reply, Boolean(found));
 }
 
@@ -466,6 +515,7 @@ document.querySelectorAll("[data-garment]").forEach(button => {
     cancelPlayback();
     state.garment = garment;
     state.active = null;
+    editingName = undefined;
     pendingReuse = undefined;
     selectedSavedId = undefined;
     lookup = undefined;

@@ -366,7 +366,7 @@ function continueQueue(fitting, next, reply) {
   return combine(reply, fitting.pending);
 }
 
-const namePrefix = /^(?:(?:కస్టమర్|customer|kastamar|ग्राहक|कस्टमर|grahak)(?:\s+(?:का|ka))?\s+)?(?:పేరు|name|peru|peeru|नाम|naam)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే)\s+)?/iu;
+const namePrefix = /^(?:(?:కస్టమర్|customer(?:['’]s)?|my friend(?:['’]s)?|kastamar|ग्राहक|कस्टमर|grahak)(?:\s+(?:का|ka))?\s+)?(?:పేరు|name|peru|peeru|नाम|naam)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే)\s+)?/iu;
 const markerPattern = "కొలత రాయండి|కొలత రాయి|note karo|kolata rayi|note this|नोट करो";
 
 function readCustomer(transcript, aliases) {
@@ -390,7 +390,24 @@ function readCustomer(transcript, aliases) {
   };
 }
 
-export function runTurn(fitting, transcript) {
+export function customerNameError(name, language) {
+  if (!/^[\p{L}][\p{L}\p{M} .'’\-]{0,59}$/u.test(name)) {
+    return note("Enter just the customer’s name.", "కస్టమర్ పేరు మాత్రమే నమోదు చేయండి.", "केवल ग्राहक का नाम दर्ज करें।");
+  }
+  const letters = name.match(/\p{L}/gu);
+  if (language === "en" && letters.some(letter => !/\p{Script=Latin}/u.test(letter))) {
+    return note("Wispr Flow entered the name in a different script. Select English in Wispr Flow and try again, or type the exact spelling with Edit name.");
+  }
+  return null;
+}
+
+export function updateCustomerName(fitting, name) {
+  fitting.customer = name;
+  if (fitting.pending?.type === "name") return requestNext(fitting);
+  return note(`Customer: ${name}`, `కస్టమర్ పేరు ${name}.`, `ग्राहक का नाम ${name}।`);
+}
+
+export function runTurn(fitting, transcript, language) {
   if (!fitting || fitting.savedAt) {
     return note("Start a new fitting first.", "ముందుగా కొత్త ఫిట్టింగ్ మొదలుపెట్టండి.", "पहले नई फिटिंग शुरू करें।");
   }
@@ -408,20 +425,24 @@ export function runTurn(fitting, transcript) {
   const wantsSave = finish.has(command) || saveConfirmation.test(command);
   const named = readCustomer(transcript.trim(), aliases);
   if (named || (pending?.type === "name" && !wantsSave)) {
-    const name = (named?.name ?? transcript).trim().replace(/[.!?।]+$/u, "")
+    let name = (named?.name ?? transcript).trim().replace(/[.!?।]+$/u, "")
       .replace(/\s+(?:है|hai)$/iu, "");
-    if (!/^[\p{L}\p{M}][\p{L}\p{M}\s.'’-]{0,59}$/u.test(name) ||
-        yes.has(command) || no.has(command) || splitMeasurements(tokenize(name), aliases).chunks.length) {
+    if (language === "en" && /^(?:[a-z]\s+){2,}[a-z]$/iu.test(name)) {
+      const letters = name.replace(/\s+/gu, "").toLowerCase();
+      name = letters[0].toUpperCase() + letters.slice(1);
+    }
+    const error = customerNameError(name, language);
+    if (error) return error;
+    if (yes.has(command) || no.has(command) || splitMeasurements(tokenize(name), aliases).chunks.length) {
       return note("Please say just the customer's name.", "కస్టమర్ పేరు మాత్రమే చెప్పండి.", "केवल ग्राहक का नाम बोलें।");
     }
-    fitting.customer = name;
     if (named?.rest) {
+      fitting.customer = name;
       if (pending?.type === "name") fitting.pending = null;
-      const reply = runTurn(fitting, named.rest + (finishAfterMeasurements ? " అయిపోయింది" : ""));
+      const reply = runTurn(fitting, named.rest + (finishAfterMeasurements ? " అయిపోయింది" : ""), language);
       return note(`Customer: ${name}. ${reply.text}`, `కస్టమర్ పేరు ${name}. ${reply.speech}`, `ग्राहक का नाम ${name}। ${reply.hindi}`);
     }
-    if (pending?.type === "name") return requestNext(fitting);
-    return note(`Customer: ${name}`, `కస్టమర్ పేరు ${name}.`, `ग्राहक का नाम ${name}।`);
+    return updateCustomerName(fitting, name);
   }
   // Allow a draft from an older version to finish its existing save prompt.
   if (pending?.type === "save") {

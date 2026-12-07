@@ -30,6 +30,8 @@ Open **[http://localhost:8080](http://localhost:8080/)** on the computer running
 
 The **same Dictation field** handles measurements, confirmations, lookup, and reuse. You can search for a saved fitting without starting a new one.
 
+Check the spelling shown on the card after dictating a name. In English mode, a name transcribed in Telugu or Devanagari prompts you to retry with English selected in Wispr Flow. If Flow uses the wrong spelling, say the letters (“Name R O C H A N”) or choose **Edit name** to type it exactly. **Edit name** is also available on saved cards.
+
 ## Try the complete workflow
 
 Pick one language and use its column throughout. Dictate one row at a time, stop Flow, and wait for the reply. Use the customer name as it appears on the saved card.

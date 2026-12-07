@@ -180,6 +180,10 @@ const copy = {
     "కస్టమర్ పేరు ఇంకా నమోదు కాలేదు",
     "ग्राहक का नाम बाकी है"
   ],
+  "editName": ["Edit name", "పేరు మార్చండి", "नाम बदलें"],
+  "nameInput": ["Exact customer name", "కస్టమర్ పేరు", "ग्राहक का सही नाम"],
+  "applyName": ["Update name", "పేరు మార్చండి", "नाम अपडेट करें"],
+  "cancelName": ["Cancel", "రద్దు", "रद्द करें"],
   "noHistory": [
     "Completed fitting cards appear here.",
     "పూర్తయిన ఫిట్టింగ్‌లు ఇక్కడ కనిపిస్తాయి.",
