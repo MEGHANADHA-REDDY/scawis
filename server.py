@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 MODELS = {"te": "te_IN-maya-medium", "hi": "hi_IN-pratham-medium"}
 mimetypes.add_type("application/javascript", ".mjs")
 mimetypes.add_type("font/woff2", ".woff2")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 class FittingServer(ThreadingHTTPServer):

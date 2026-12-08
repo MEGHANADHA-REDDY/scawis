@@ -59,6 +59,18 @@ button:disabled { opacity: .55; cursor: default; }
 .pill { padding: .4rem .95rem; font-size: .92rem; }
 #sound[aria-pressed="true"]::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--sage); margin-inline-end: .45rem; vertical-align: .1em; }
 
+/* ---------- header tools: offline tag, in/cm switch ---------- */
+.masthead-tools { display: flex; align-items: center; gap: .6rem; }
+.units { display: inline-flex; padding: 3px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); }
+.units button { border: 0; background: none; padding: .25rem .7rem; min-height: 0; font: 500 .82rem/1.4 var(--mono); color: var(--moss); border-radius: 999px; }
+.units button[aria-pressed="true"] { background: var(--forest); color: var(--paper); }
+.units button:hover:not([aria-pressed="true"]) { background: var(--sage-soft); }
+:is(:lang(te), :lang(hi)) .units button { font-family: var(--body); }
+.net { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .7rem; border: 1.5px dashed var(--thread); border-radius: 999px; font: 500 .72rem var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--thread); cursor: help; }
+.net::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: var(--thread); }
+.net[hidden] { display: none; }
+:is(:lang(te), :lang(hi)) .net { font: 500 .8rem var(--body); text-transform: none; letter-spacing: 0; }
+
 /* ---------- intro ---------- */
 .intro { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; padding: 2.4rem 0 1.6rem; }
 /* language chips: script letter + name; the chosen one is "stitched" */
@@ -228,6 +240,22 @@ dl { margin: 1.1rem 0 0; }
   .pill { min-height: 40px; }
   .wrap { width: min(100% - 1.5rem, 1080px); }
   .brand span { display: none; }
+  .masthead-tools { gap: .4rem; }
+  .units button { min-height: 34px; padding-inline: .6rem; }
+  .net { padding-inline: .5rem; }
+}
+@media (max-width: 520px) {
+  .masthead { gap: .5rem; }
+  .brand { gap: .5rem; min-width: 0; }
+  .mark { width: 32px; height: 32px; }
+  .brand strong { font-size: 1.1rem; white-space: nowrap; }
+  .masthead-tools { gap: .3rem; flex: none; }
+  .units { padding: 2px; }
+  .units button { padding-inline: .45rem; font-size: .76rem; }
+  #sound { padding: .3rem .6rem; font-size: .8rem; white-space: nowrap; }
+  #sound[aria-pressed="true"]::before { display: none; }
+  /* keep only the dot; the full message is in the tooltip and screen-reader label */
+  .masthead-tools .net, :is(:lang(te), :lang(hi)) .masthead-tools .net { font-size: 0; gap: 0; padding: .45rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

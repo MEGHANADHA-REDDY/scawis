@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#E5E8CE">
+<meta name="description" content="Voice-first fitting notebook for tailors. Works offline.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bolkar Fit">
 <title>Bolkar Fit · Blouse fittings</title>
 <link rel="stylesheet" href="./fonts.css">
 <link rel="stylesheet" href="./style.css">
@@ -48,7 +55,11 @@
 <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#789575"/><path d="M11 29 27.5 12.5" stroke="#F6F7EC" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="27" cy="13" rx="1.6" ry="3.2" transform="rotate(45 27 13)" fill="none" stroke="#F6F7EC" stroke-width="1.6"/><path d="M28 13c6 5-1 13-8 9s-9 2-6 6" fill="none" stroke="#E5E8CE" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="2.2 2.4"/></svg>
 <div><strong>Bolkar Fit</strong><span data-copy="notebook">Fitting notebook</span></div>
 </div>
+<div class="masthead-tools">
+<span id="offline" class="net" hidden></span>
+<div class="units" role="group" aria-label="Units"><button type="button" data-unit="in" aria-pressed="true">in</button><button type="button" data-unit="cm" aria-pressed="false">cm</button></div>
 <button id="sound" class="pill" type="button" aria-pressed="true">Sound on</button>
+</div>
 </div>
 </header>
 <main class="wrap">

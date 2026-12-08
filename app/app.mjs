@@ -29,6 +29,9 @@ try {
 let lang = languages.includes(state.lang) ? state.lang : "te";
 const t = key => uiText(key, lang);
 const localizedReply = key => ({ text: uiText(key, "en"), speech: uiText(key, "te"), hindi: uiText(key, "hi") });
+// Values are always stored in inches; the unit switch only changes how they are shown.
+const shown = inches => state.unit === "cm" ? Number((inches * 2.54).toFixed(1)) : inches;
+const unitLabel = () => t(state.unit === "cm" ? "unitCm" : "unit");
 const replyText = reply => (lang === "te" ? reply.speech : lang === "hi" ? reply.hindi : reply.text) ?? reply.text;
 
 function showReply(reply) {
@@ -105,7 +108,7 @@ function makeRows(values, garment, marks = {}) {
     const name = document.createElement("dt");
     name.textContent = fieldText(field, lang);
     const value = document.createElement("dd");
-    value.textContent = known ? `${values[field.id]} ${t("unit")}` : t("pending");
+    value.textContent = known ? `${shown(values[field.id])} ${unitLabel()}` : t("pending");
     if (marks.fresh?.has(field.id)) row.classList.add("is-fresh");
     if (marks.next === field.id) {
       row.classList.add("is-next");
@@ -114,7 +117,7 @@ function makeRows(values, garment, marks = {}) {
     if (marks.ask?.id === field.id) {
       row.classList.add("is-ask");
       value.textContent = marks.ask.type === "replace"
-        ? `${values[field.id]} → ${marks.ask.value} ${t("unit")}?`
+        ? `${shown(values[field.id])} → ${shown(marks.ask.value)} ${unitLabel()}?`
         : t("askValue");
     }
     if (marks.diagram) {
@@ -335,6 +338,13 @@ function render() {
   const save = byId("save");
   save.hidden = !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
   save.textContent = t("save");
+  const units = document.querySelector(".units");
+  units.setAttribute("aria-label", t("units"));
+  units.querySelectorAll("button[data-unit]").forEach(button => {
+    button.textContent = t(button.dataset.unit === "cm" ? "unitCm" : "unit");
+    button.setAttribute("aria-pressed", String(button.dataset.unit === (state.unit ?? "in")));
+  });
+  renderNetwork();
   byId("sound").disabled = !canSpeak;
   byId("sound").textContent = t(canSpeak ? (state.sound ? "soundOn" : "soundOff") : "soundNone");
   byId("sound").setAttribute("aria-pressed", String(Boolean(canSpeak && state.sound)));
@@ -530,6 +540,38 @@ document.querySelectorAll("button[data-garment]").forEach(button => {
     showReply();
   });
 });
+
+document.querySelectorAll("button[data-unit]").forEach(button => {
+  button.addEventListener("click", () => {
+    if (button.dataset.unit === (state.unit ?? "in")) return;
+    state.unit = button.dataset.unit;
+    persist();
+    render();
+  });
+});
+
+// A small "Offline" tag tells the tailor the app still works and saves on this device.
+function renderNetwork() {
+  const tag = byId("offline");
+  tag.hidden = navigator.onLine !== false;
+  tag.textContent = t("offline");
+  tag.title = t("offlineHelp");
+  tag.setAttribute("aria-label", `${t("offline")}. ${t("offlineHelp")}`);
+}
+addEventListener("online", renderNetwork);
+addEventListener("offline", renderNetwork);
+
+// Install the app shell for offline use. Works on localhost and HTTPS; other origins just skip it.
+if ("serviceWorker" in navigator && isSecureContext) {
+  const firstInstall = !navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("./sw.js").then(registration => {
+    const worker = registration.installing;
+    if (!firstInstall || !worker) return;
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "activated") showToast(t("offlineReady"));
+    });
+  }).catch(() => {});
+}
 
 // "/" jumps to the dictation field from anywhere; Esc clears it.
 document.addEventListener("keydown", event => {

@@ -21,6 +21,12 @@ Open **[http://localhost:8080](http://localhost:8080/)** on the computer running
 - If you already cloned the repo, run `git pull --ff-only` before rebuilding with the command above.
 - Run `docker compose down` to stop the app.
 
+## Works offline and installs like an app
+
+- **Offline:** after the first visit, the app keeps a copy of itself on the device. It still opens, records and saves fittings with no internet. An **Offline** tag appears in the header while the connection is down. Spoken replies in Telugu and Hindi need the app's server, so they come back when it is reachable again.
+- **Install:** in Chrome or Edge, use **Install app** or **Add to Home screen** to put Bolkar Fit on the home screen with its own icon. Browsers allow this on `localhost` or over HTTPS.
+- **Inches or centimetres:** the **in / cm** switch in the header changes how every measurement is shown. Measurements are always spoken and stored in inches, so saved fittings stay the same when you switch.
+
 ## Set up Wispr Flow
 
 1. Install and sign in to **Wispr Flow** on the device you will use for dictation.

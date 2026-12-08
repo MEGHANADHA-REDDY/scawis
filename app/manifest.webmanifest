@@ -1,0 +1,19 @@
+{
+  "name": "Bolkar Fit · Fitting notebook",
+  "short_name": "Bolkar Fit",
+  "description": "Voice-first fitting notebook for tailors: blouse, men's shirt and men's pants measurements in English, Telugu and Hindi.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#E5E8CE",
+  "theme_color": "#E5E8CE",
+  "lang": "te",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -219,6 +219,31 @@ const copy = {
     "అం.",
     "इंच"
   ],
+  "unitCm": [
+    "cm",
+    "సెం.మీ.",
+    "सेमी"
+  ],
+  "units": [
+    "Units",
+    "కొలమానం",
+    "इकाई"
+  ],
+  "offline": [
+    "Offline",
+    "ఆఫ్‌లైన్",
+    "ऑफ़लाइन"
+  ],
+  "offlineHelp": [
+    "No internet. Fittings still save on this device.",
+    "ఇంటర్నెట్ లేదు. కొలతలు ఈ పరికరంలోనే సేవ్ అవుతాయి.",
+    "इंटरनेट नहीं है। नाप इसी डिवाइस पर सेव होते रहेंगे।"
+  ],
+  "offlineReady": [
+    "Ready to work offline",
+    "ఇంటర్నెట్ లేకున్నా పని చేస్తుంది",
+    "अब बिना इंटरनेट भी चलेगा"
+  ],
   "language": [
     "Language",
     "భాష",
