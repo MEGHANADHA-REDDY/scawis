@@ -573,6 +573,12 @@ if ("serviceWorker" in navigator && isSecureContext) {
   }).catch(() => {});
 }
 
+// On phones the dictation dock is pinned to the bottom; keep page padding and the toast clear of it.
+const dock = byId("dock");
+const fitDock = () => document.documentElement.style.setProperty("--dock-h", `${dock.offsetHeight}px`);
+if (globalThis.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
+fitDock();
+
 // "/" jumps to the dictation field from anywhere; Esc clears it.
 document.addEventListener("keydown", event => {
   if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;

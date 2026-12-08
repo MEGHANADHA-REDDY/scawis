@@ -358,3 +358,78 @@ form:focus-within kbd.hint { visibility: hidden; }
   .tool-scissors { width: 140px; top: 70px; right: -50px; }
   .tool-tape { width: 260px; left: -90px; }
 }
+
+/* ======================================================================
+   Phone layout (≤ 760px only — the desktop layout is untouched).
+   Order: switches → title + New fitting → measurement card → help → history.
+   Dictation, the assistant's reply and Save sit in a dock pinned to the
+   bottom of the screen, so the card stays in view while dictating.
+   ====================================================================== */
+.dock { display: contents; }
+
+@media (max-width: 760px) {
+  body { padding-bottom: calc(var(--dock-h, 150px) + 1rem); }
+  main.wrap { display: flex; flex-direction: column; }
+  .fitting-switches { order: 0; }
+  .intro { order: 1; }
+  .workspace { order: 2; display: flex; flex-direction: column; align-items: stretch; gap: 1rem; }
+  .workspace > .card { order: -1; }
+  .guide { order: 3; margin: 1rem 0 0; }
+  .history { order: 4; margin: 1rem 0 1.5rem; }
+
+  /* switches: one row each, labels hidden (the groups keep aria labels) */
+  .fitting-switches { flex-direction: column; align-items: stretch; gap: .6rem; padding-top: .9rem; }
+  #language-label, .garment-switch > span { display: none; }
+  .language-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+  .language-switch button { justify-content: center; gap: .4rem; padding: .25rem .55rem .25rem .25rem; min-height: 44px; font-size: .95rem; }
+  .language-switch button::before { width: 1.75rem; height: 1.75rem; font-size: .9rem; }
+  .garment-switch { display: block; }
+  .garment-switch .tray { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .garment-switch button { flex-direction: column; justify-content: center; gap: .15rem; min-height: 58px; padding: .4rem .3rem .55rem; font-size: .84rem; line-height: 1.2; text-align: center; }
+  .garment-switch button[aria-pressed="true"]::after { left: 1.2rem; right: 1.2rem; }
+
+  /* title */
+  .intro { gap: .9rem; padding: 1.3rem 0 1.1rem; }
+  h1 { font-size: 2.15rem; }
+  .lede { font-size: 1rem; margin-top: .35rem; }
+
+  /* card */
+  .card .card-body { padding-inline: 1.1rem; }
+  #customer { font-size: 1.9rem; }
+
+  /* the rest of the voice panel (heading, tips) reads as a help card */
+  .voice { padding-block: .35rem; }
+  .voice > h2, .voice > .muted { display: none; }
+  .voice .tips { margin: 0; border-top: 0; padding-top: 0; }
+  .voice .tips summary { min-height: 48px; }
+
+  /* guide: tighter steps */
+  .guide-steps li { padding: .7rem .8rem .7rem 2.7rem; }
+  .guide-steps li::before { left: .75rem; top: .75rem; width: 1.4rem; height: 1.4rem; }
+  .guide-steps p, .guide-note { font-size: .9rem; }
+
+  /* bottom dock */
+  .dock {
+    position: fixed; z-index: 15; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; gap: .5rem;
+    padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+    background: rgb(246 247 236 / .94); backdrop-filter: blur(10px);
+    border-top: 1.5px dashed var(--line);
+    box-shadow: 0 -10px 24px -16px rgb(47 63 45 / .45);
+  }
+  .dock .reply { order: 1; display: flex; align-items: center; gap: .6rem; padding: .5rem .5rem .5rem .8rem; border-radius: 4px 12px 12px 12px; }
+  .dock .reply strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dock .reply p { flex: 1; margin: 0; font-size: .98rem; line-height: 1.4; max-height: 4.2em; overflow-y: auto; }
+  .dock #replay { flex: none; margin: 0; min-height: 36px; padding: .3rem .75rem; font-size: .82rem; }
+  .dock #save { order: 2; margin: 0; min-height: 48px; padding-block: .7rem; }
+  .dock form { order: 3; margin: 0; grid-template-columns: 1fr auto; gap: .5rem; }
+  .dock label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .dock input { padding: .75rem .95rem; font-size: 1rem; min-height: 48px; border-radius: 12px; }
+  .dock #process { width: 52px; min-height: 48px; padding: 0; border-radius: 12px; font-size: 0; }
+  .dock #process::before { content: "→"; font-size: 1.35rem; line-height: 1; }
+
+  .toast { bottom: calc(var(--dock-h, 150px) + .75rem); max-width: calc(100% - 1.5rem); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .dock .reply p { transition: color .2s; }
+}

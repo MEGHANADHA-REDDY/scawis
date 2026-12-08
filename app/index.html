@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#E5E8CE">
 <meta name="description" content="Voice-first fitting notebook for tailors. Works offline.">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -87,6 +87,7 @@
 <section class="panel voice" aria-labelledby="voice-title">
 <h2 id="voice-title" data-copy="voice">Voice entry</h2>
 <p class="muted" data-copy="voiceHelp">Start Wispr Flow with this field focused. Your dictation is processed automatically.</p>
+<div class="dock" id="dock">
 <form id="form">
 <label for="transcript"><span class="live-dot" aria-hidden="true"></span><span data-copy="dictation">Dictation</span><kbd class="hint" aria-hidden="true">/</kbd></label>
 <input id="transcript" type="text" autocomplete="off" placeholder="">
@@ -94,6 +95,7 @@
 </form>
 <div class="reply"><strong data-copy="assistant">Fitting assistant</strong><p id="reply" role="status" aria-live="polite">Start a fitting to take measurements.</p><button id="replay" class="pill" data-copy="replay" type="button" hidden>Hear reply</button></div>
 <button id="save" class="primary big" type="button" hidden>Save fitting</button>
+</div>
 <details class="tips">
 <summary data-copy="lookupTitle">Returning customers</summary>
 <p class="lookup-help" data-copy="lookupHelp"></p>
