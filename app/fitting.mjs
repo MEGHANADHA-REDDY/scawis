@@ -390,6 +390,10 @@ function readCustomer(transcript, aliases) {
   };
 }
 
+export function cleanCustomerName(name) {
+  return name.normalize("NFC").trim().replace(/[\s]*[\p{Pd}−][\p{Pd}−\s.!?।]*$/u, "");
+}
+
 export function customerNameError(name, language) {
   if (!/^[\p{L}][\p{L}\p{M} .'’\-]{0,59}$/u.test(name)) {
     return note("Enter just the customer’s name.", "కస్టమర్ పేరు మాత్రమే నమోదు చేయండి.", "केवल ग्राहक का नाम दर्ज करें।");
@@ -425,7 +429,7 @@ export function runTurn(fitting, transcript, language) {
   const wantsSave = finish.has(command) || saveConfirmation.test(command);
   const named = readCustomer(transcript.trim(), aliases);
   if (named || (pending?.type === "name" && !wantsSave)) {
-    let name = (named?.name ?? transcript).trim().replace(/[.!?।]+$/u, "")
+    let name = cleanCustomerName(named?.name ?? transcript).replace(/[.!?।]+$/u, "")
       .replace(/\s+(?:है|hai)$/iu, "");
     if (language === "en" && /^(?:[a-z]\s+){2,}[a-z]$/iu.test(name)) {
       const letters = name.replace(/\s+/gu, "").toLowerCase();

@@ -1,4 +1,4 @@
-import { customerNameError, fieldsFor, fittingConfirmation, newFitting, runTurn, updateCustomerName } from "./fitting.mjs";
+import { cleanCustomerName, customerNameError, fieldsFor, fittingConfirmation, newFitting, runTurn, updateCustomerName } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
@@ -601,7 +601,7 @@ byId("cancel-name").addEventListener("click", () => {
 byId("name-editor").addEventListener("submit", event => {
   event.preventDefault();
   if (!editingName) return;
-  const name = byId("name-input").value.normalize("NFC").trim();
+  const name = cleanCustomerName(byId("name-input").value);
   const error = customerNameError(name, lang);
   if (error) {
     byId("name-error").textContent = replyText(error);
