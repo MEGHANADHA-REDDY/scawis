@@ -229,6 +229,13 @@ dl { margin: 1.1rem 0 0; }
 #history .measurement { padding: .45rem 0; }
 #history .measurement.is-set dd { font-size: 1.05rem; }
 #history details button { margin-top: .6rem; width: 100%; }
+#job-editor[hidden] { display: none; }
+#job-editor { max-width: 42rem; margin: 1rem 0; }
+#job-notes { width: 100%; min-height: 5rem; padding: .7rem; font: inherit; color: inherit; border: 1.5px solid var(--line); border-radius: 12px; resize: vertical; }
+#jobs { margin-top: .8rem; }
+.job-row { border-top: 1px solid var(--line); padding: .9rem 0; }
+.job-row p { margin: .3rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.job-row .name-actions { margin-top: .65rem; }
 
 /* ---------- responsive & motion ---------- */
 @media (max-width: 760px) {

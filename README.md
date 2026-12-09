@@ -110,6 +110,15 @@ Run these examples in a fresh draft to see the capture behavior. Listen to the r
 
 Saved fittings stay in the browser on the **same device, browser profile, and site address**. They do not sync across devices. Keep the same URL while testing persistence, because `localhost`, `127.0.0.1`, and another port each use separate browser storage.
 
+## Track stitching jobs and pickup dates
+
+1. Open a card under **Saved fittings** and choose **Add stitching job**.
+2. Enter a name for the piece, choose a due date, and add stitching instructions. Or use Wispr Flow in the same **Dictation** field while the job form is open. Say **“Blue shirt. Due 12 December. Slim fit, no chest pocket.”** For Hindi or Telugu, use the example shown in the form. Use a date with the day and month, or pick one on the calendar.
+3. Review the fields and tap **Save job**. Open the same fitting again to add another piece, for example **“White shirt. Due 15 December. Regular fit, add a chest pocket.”**
+4. Find both pieces under **Stitching jobs**. Pending jobs are sorted by due date. Use **Edit job** for a changed pickup date or instructions and **Mark ready** when stitching is complete.
+
+Each job keeps its own date, instructions, and copy of the garment measurements. Jobs stay in the current browser alongside saved fittings.
+
 ## Other ways to run
 
 **On a phone:** Connect the phone and Docker computer to the same trusted Wi-Fi. Use `ipconfig` on Windows or network settings on macOS/Linux to find the computer's Wi-Fi IPv4 address. On the phone, open `http://<computer-ip>:8080`. If the computer can open it and the phone cannot, check the firewall and Wi-Fi device isolation.

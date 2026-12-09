@@ -2,6 +2,7 @@ import { customerNameError, fieldsFor, fittingConfirmation, newFitting, runTurn,
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
+import { localDate, makeJob, parseJobSpeech } from "./jobs.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -15,6 +16,7 @@ let lookup;
 let selectedSavedId;
 let pendingReuse;
 let editingName;
+let editingJob;
 let storageAvailable = true;
 let lastRender = { id: undefined, values: {} };
 let justSavedId;
@@ -26,6 +28,7 @@ try {
 } catch {
   storageAvailable = false;
 }
+if (!Array.isArray(state.jobs)) state.jobs = [];
 let lang = languages.includes(state.lang) ? state.lang : "te";
 const t = key => uiText(key, lang);
 const localizedReply = key => ({ text: uiText(key, "en"), speech: uiText(key, "te"), hindi: uiText(key, "hi") });
@@ -212,7 +215,11 @@ function renderHistory() {
     edit.type = "button";
     edit.textContent = t("editName");
     edit.addEventListener("click", () => openNameEditor(fitting));
-    entry.append(heading, list, reuse, edit);
+    const addJob = document.createElement("button");
+    addJob.type = "button";
+    addJob.textContent = t("jobAdd");
+    addJob.addEventListener("click", () => openJobEditor(fitting));
+    entry.append(heading, list, reuse, edit, addJob);
     history.append(entry);
   });
   justSavedId = undefined;
@@ -349,10 +356,104 @@ function render() {
   byId("sound").textContent = t(canSpeak ? (state.sound ? "soundOn" : "soundOff") : "soundNone");
   byId("sound").setAttribute("aria-pressed", String(Boolean(canSpeak && state.sound)));
   renderHistory();
+  renderJobs();
 }
+
+function openJobEditor(fitting, job = null) {
+  clearTimeout(autoSubmitTimer);
+  input.value = "";
+  if (hasOfflineVoice) primePlayback();
+  editingJob = { fitting, job };
+  pendingReuse = undefined;
+  byId("job-customer").textContent = `${fitting.customer} · ${t(fitting.garment ?? "blouse")}`;
+  byId("job-title").value = job?.title ?? "";
+  byId("job-due").value = job?.dueDate ?? "";
+  byId("job-notes").value = job?.notes ?? "";
+  renderJobs();
+  showReply(localizedReply("jobDateHelp"));
+  input.focus();
+  byId("jobs-panel").scrollIntoView({ block: "nearest" });
+}
+
+function renderJobs() {
+  byId("job-editor").hidden = !editingJob;
+  const garment = state.active?.garment ?? state.garment ?? "blouse";
+  input.placeholder = t(editingJob ? "jobVoicePlaceholder" : garment === "blouse" ? "placeholder" : `${garment}Placeholder`);
+  const list = byId("jobs");
+  const today = localDate();
+  const jobs = [...state.jobs].sort((a, b) => Number(a.ready) - Number(b.ready) || a.dueDate.localeCompare(b.dueDate));
+  if (!jobs.length) {
+    list.textContent = t("jobsEmpty");
+    return;
+  }
+  list.replaceChildren(...jobs.map(job => {
+    const row = document.createElement("article");
+    row.className = "job-row";
+    const title = document.createElement("strong");
+    title.textContent = `${job.customer} · ${job.title || t(job.garment)}`;
+    const date = document.createElement("p");
+    const displayDate = new Date(job.dueDate + "T12:00:00").toLocaleDateString(`${lang}-IN`, { dateStyle: "medium" });
+    date.textContent = `${t("jobDue")} · ${displayDate}`;
+    if (job.ready || job.dueDate < today) date.textContent += ` · ${t(job.ready ? "jobReady" : "jobOverdue")}`;
+    const notes = document.createElement("p");
+    notes.textContent = job.notes;
+    notes.hidden = !job.notes;
+    const measurements = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = t("card");
+    const values = document.createElement("dl");
+    values.append(...makeRows(job.values, job.garment));
+    measurements.append(summary, values);
+    const actions = document.createElement("div");
+    actions.className = "name-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = t("jobEdit");
+    edit.addEventListener("click", () => openJobEditor(job, job));
+    const ready = document.createElement("button");
+    ready.type = "button";
+    ready.textContent = t(job.ready ? "jobMarkOpen" : "jobMarkReady");
+    ready.addEventListener("click", () => {
+      job.ready = !job.ready;
+      persist();
+      renderJobs();
+    });
+    actions.append(edit, ready);
+    row.append(title, date, notes, measurements, actions);
+    return row;
+  }));
+}
+
+byId("cancel-job").addEventListener("click", () => {
+  editingJob = undefined;
+  renderJobs();
+  showReply(lastReply);
+  input.focus();
+});
+
+byId("job-editor").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!editingJob || !byId("job-due").value) return;
+  const details = {
+    title: byId("job-title").value.trim(),
+    dueDate: byId("job-due").value,
+    notes: byId("job-notes").value.trim()
+  };
+  if (editingJob.job) Object.assign(editingJob.job, details);
+  else state.jobs.push(makeJob(editingJob.fitting, details));
+  editingJob = undefined;
+  persist();
+  showTurn(localizedReply("jobSaved"));
+  byId("jobs-panel").scrollIntoView({ block: "nearest" });
+});
 
 byId("new").addEventListener("click", () => {
   if (hasOfflineVoice) primePlayback();
+  if (editingJob) {
+    byId("job-editor").scrollIntoView({ block: "nearest" });
+    byId("job-due").focus();
+    return;
+  }
   if (state.active && !state.active.savedAt) {
     const okay = window.confirm(t("discard"));
     if (!okay) return;
@@ -465,6 +566,21 @@ byId("name-editor").addEventListener("submit", event => {
 function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim()) return;
+  if (editingJob) {
+    if (/^(?:save job|పని సేవ్ చేయండి|काम सेव करें)[.!?।]*$/iu.test(transcript.trim())) {
+      input.value = "";
+      byId("job-editor").requestSubmit();
+      return;
+    }
+    const job = parseJobSpeech(transcript);
+    if (job?.title) byId("job-title").value = job.title.slice(0, 80);
+    if (job?.dueDate) byId("job-due").value = job.dueDate;
+    else if (job) byId("job-due").value = "";
+    if (job?.notes) byId("job-notes").value = job.notes.slice(0, 500);
+    showTurn(localizedReply(job?.dueDate ? "jobReview" : "jobDateHelp"));
+    byId("jobs-panel").scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (pendingReuse) {
     const record = pendingReuse;
     pendingReuse = undefined;

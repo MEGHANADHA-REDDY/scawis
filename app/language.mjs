@@ -1,4 +1,25 @@
 const copy = {
+  "jobAdd": ["Add stitching job", "కుట్టు పని జోడించండి", "सिलाई का काम जोड़ें"],
+  "jobsTitle": ["Stitching jobs", "కుట్టు పనులు", "सिलाई के काम"],
+  "jobVoiceHelp": [
+    "With this form open, dictate in the main Dictation field: “Blue shirt. Due 12 December. Slim fit, no chest pocket.” Review the fields, then save.",
+    "ఈ ఫారం తెరిచి ఉన్నప్పుడు ప్రధాన డిక్టేషన్ గడిలో “నీలం షర్టు. తేదీ 12 డిసెంబర్. స్లిమ్ ఫిట్, జేబు వద్దు.” అనండి. వివరాలు చూసి సేవ్ చేయండి.",
+    "फ़ॉर्म खुला हो तो मुख्य बॉक्स में बोलें, “नीली शर्ट। तारीख 12 दिसंबर। स्लिम फिट, जेब नहीं।” विवरण देखकर सेव करें।"
+  ],
+  "jobItem": ["Piece name", "దుస్తుల పేరు", "कपड़े का नाम"],
+  "jobVoicePlaceholder": ["Blue shirt. Due 12 December.", "నీలం షర్టు. తేదీ 12 డిసెంబర్.", "नीली शर्ट। तारीख 12 दिसंबर।"],
+  "jobDue": ["Due date", "ఇవ్వాల్సిన తేదీ", "देने की तारीख"],
+  "jobNotes": ["Stitching instructions", "కుట్టు సూచనలు", "सिलाई के निर्देश"],
+  "jobSave": ["Save job", "పని సేవ్ చేయండి", "काम सेव करें"],
+  "jobSaved": ["Stitching job saved.", "కుట్టు పని సేవ్ అయింది.", "सिलाई का काम सेव हो गया।"],
+  "jobReview": ["Review the date and instructions, then save the job.", "తేదీ, సూచనలు చూసి పని సేవ్ చేయండి.", "तारीख और निर्देश देखकर काम सेव करें।"],
+  "jobDateHelp": ["Say “Due 12 December” or choose a date in the form.", "“తేదీ 12 డిసెంబర్” అనండి లేదా తేదీ ఎంచుకోండి.", "“तारीख 12 दिसंबर” कहें या फ़ॉर्म में तारीख चुनें।"],
+  "jobsEmpty": ["Open any saved fitting to add a stitching job.", "కుట్టు పని కోసం సేవ్ చేసిన ఫిట్టింగ్ తెరవండి.", "सिलाई का काम जोड़ने के लिए सेव की गई फिटिंग खोलें।"],
+  "jobEdit": ["Edit job", "పని మార్చండి", "काम बदलें"],
+  "jobReady": ["Ready", "సిద్ధం", "तैयार"],
+  "jobMarkReady": ["Mark ready", "సిద్ధంగా గుర్తించండి", "तैयार चिह्नित करें"],
+  "jobMarkOpen": ["Mark pending", "పెండింగ్‌గా గుర్తించండి", "बाकी चिह्नित करें"],
+  "jobOverdue": ["Overdue", "గడువు దాటింది", "तारीख निकल गई"],
   "notebook": [
     "Fitting notebook",
     "కొలతల పుస్తకం",

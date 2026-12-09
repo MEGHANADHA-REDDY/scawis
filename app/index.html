@@ -157,6 +157,21 @@
 </section>
 </div>
 <section class="panel history" id="history-panel" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title"><span data-copy="history">Saved fittings</span> <span id="history-count" class="count"></span></h2><button id="clear-lookup" class="pill" type="button" data-copy="clearLookup" hidden>Show all fittings</button></div><div id="history"></div></section>
+<section class="panel history" id="jobs-panel" aria-labelledby="jobs-title">
+<h2 id="jobs-title" data-copy="jobsTitle">Stitching jobs</h2>
+<form id="job-editor" hidden>
+<strong id="job-customer"></strong>
+<p class="muted" data-copy="jobVoiceHelp"></p>
+<label for="job-title" data-copy="jobItem">Piece name</label>
+<input id="job-title" type="text" maxlength="80" autocomplete="off">
+<label for="job-due" data-copy="jobDue">Due date</label>
+<input id="job-due" type="date" required>
+<label for="job-notes" data-copy="jobNotes">Stitching instructions</label>
+<textarea id="job-notes" rows="3" maxlength="500"></textarea>
+<div class="name-actions"><button class="primary" type="submit" data-copy="jobSave">Save job</button><button id="cancel-job" type="button" data-copy="cancelName">Cancel</button></div>
+</form>
+<div id="jobs"></div>
+</section>
 </main>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span class="toast-check" aria-hidden="true"></span><span id="toast-text"></span></div>
 </body>
