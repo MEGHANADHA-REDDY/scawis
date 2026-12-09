@@ -78,6 +78,7 @@ export function makeJob(fitting, details) {
     customer: fitting.customer,
     garment: fitting.garment ?? "blouse",
     values: { ...fitting.values },
+    quantity: fitting.quantity ?? 1,
     ...details,
     ready: false
   };

@@ -10,6 +10,7 @@ const SHELL = [
   "./fitting.mjs",
   "./history.mjs",
   "./jobs.mjs",
+  "./orders.mjs",
   "./language.mjs",
   "./playback.mjs",
   "./manifest.webmanifest",

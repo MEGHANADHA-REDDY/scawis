@@ -446,3 +446,7 @@ form:focus-within kbd.hint { visibility: hidden; }
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
   .dock .reply p { transition: color .2s; }
 }
+
+/* quantity tag on the card: "× 3" when several pieces share the same measurements */
+.qty { display: inline-block; margin: .35rem 0 .1rem; padding: .1rem .65rem; border-radius: 999px; background: var(--forest); color: var(--paper); font: 500 .85rem/1.5 var(--mono); }
+.qty[hidden] { display: none; }

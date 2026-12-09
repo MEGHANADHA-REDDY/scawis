@@ -119,6 +119,18 @@ Saved fittings stay in the browser on the **same device, browser profile, and si
 
 Each job keeps its own date, instructions, and copy of the garment measurements. Jobs stay in the current browser alongside saved fittings.
 
+## Several pieces or customers in one visit
+
+Say these in the same **Dictation** field. Each is understood in English, Telugu, and Hindi.
+
+| English | తెలుగు | हिन्दी | What happens |
+| --- | --- | --- | --- |
+| Three shirts, same measurements. | మూడు షర్టులు, ఒకే కొలతలు. | तीन शर्ट, एक ही नाप। | The card shows **× 3**. Saved cards and stitching jobs made from this fitting keep the count. |
+| Now pants. | ఇప్పుడు ప్యాంటు. | अब पैंट। | Saves the finished shirt and starts pants for the same customer. Measurements both garments share, such as **waist**, are filled in already. |
+| Next customer, Priya. | తర్వాతి కస్టమర్ ప్రియ. | अगला ग्राहक प्रिया। | Saves the finished fitting and starts a new one for Priya. |
+
+The app never drops work. If the current garment is only half measured, it lists the missing measurements instead of moving on. “Now pants” also works right after opening an old card with “Show Ravi’s shirt fitting”.
+
 ## Other ways to run
 
 **On a phone:** Connect the phone and Docker computer to the same trusted Wi-Fi. Use `ipconfig` on Windows or network settings on macOS/Linux to find the computer's Wi-Fi IPv4 address. On the phone, open `http://<computer-ip>:8080`. If the computer can open it and the phone cannot, check the firewall and Wi-Fi device isolation.

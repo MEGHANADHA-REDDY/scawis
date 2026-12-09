@@ -1,4 +1,9 @@
 const copy = {
+  "orderHelp": [
+    "More pieces or people: say “Three shirts, same measurements”, “Now pants” (waist carries over), or “Next customer, Priya”.",
+    "ఎక్కువ దుస్తులు లేదా వ్యక్తులు: “మూడు షర్టులు, ఒకే కొలతలు”, “ఇప్పుడు ప్యాంటు” (నడుము కొలత వస్తుంది), లేదా “తర్వాతి కస్టమర్ ప్రియ” అని చెప్పండి.",
+    "ज़्यादा कपड़े या लोग: “तीन शर्ट, एक ही नाप”, “अब पैंट” (कमर का नाप आ जाएगा), या “अगला ग्राहक प्रिया” बोलें।"
+  ],
   "jobAdd": ["Add stitching job", "కుట్టు పని జోడించండి", "सिलाई का काम जोड़ें"],
   "jobsTitle": ["Stitching jobs", "కుట్టు పనులు", "सिलाई के काम"],
   "jobVoiceHelp": [

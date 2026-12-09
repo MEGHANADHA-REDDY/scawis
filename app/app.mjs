@@ -3,6 +3,7 @@ import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
 import { localDate, makeJob, parseJobSpeech } from "./jobs.mjs";
+import { garmentNames, parseOrderCommand, sharedMeasurements } from "./orders.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -191,7 +192,7 @@ function renderHistory() {
     const who = document.createElement("span");
     who.className = "who";
     const garment = fitting.garment ?? "blouse";
-    who.textContent = `${lookup?.choosing ? `${index + 1}. ` : ""}${fitting.customer || "—"} · ${t(garment)}`;
+    who.textContent = `${lookup?.choosing ? `${index + 1}. ` : ""}${fitting.customer || "—"} · ${t(garment)}${fitting.quantity > 1 ? ` × ${fitting.quantity}` : ""}`;
     const when = document.createElement("time");
     when.dateTime = fitting.savedAt;
     when.textContent = new Date(fitting.savedAt).toLocaleString(`${lang}-IN`, { dateStyle: "medium", timeStyle: "short" });
@@ -270,6 +271,143 @@ function lookupTurn(transcript) {
   };
 }
 
+// ---------- order commands: more pieces, next garment, next customer ----------
+const say3 = (en, te, hi) => ({ text: en, speech: te, hindi: hi });
+const piece = (garment, quantity = 1) => {
+  const names = garmentNames[garment] ?? garmentNames.blouse;
+  return quantity > 1 ? names.many : names.one;
+};
+const missingFields = fitting => fieldsFor(fitting.garment ?? "blouse").filter(field => fitting.values[field.id] === undefined);
+// Values copied from the previous garment don't count as work the tailor has started.
+const hasMeasurements = fitting => Object.entries(fitting?.values ?? {})
+  .some(([id, value]) => fitting.carried?.[id] !== value);
+
+// The customer the tailor is talking about: a card they just opened by voice, otherwise the current fitting.
+function orderSource() {
+  const opened = lookup && state.saved.find(record => record.id === selectedSavedId);
+  return opened ?? state.active;
+}
+
+// Before moving on, the current draft must be finished (it is then saved) or hold no measurements yet.
+function settleDraft() {
+  const active = state.active;
+  if (!active || active.savedAt || !hasMeasurements(active)) return { blocked: null, saved: null };
+  if (active.pending?.reply) return { blocked: active.pending.reply, saved: null };
+  const missing = missingFields(active);
+  const [en, te, hi] = piece(active.garment);
+  if (missing.length) {
+    return { blocked: say3(
+      `Finish the ${en} first. Still needed: ${missing.map(field => field.label.toLowerCase()).join(", ")}.`,
+      `ముందు ఈ ${te} పూర్తి చేయండి. ఇంకా కావాలి: ${missing.map(field => field.speech).join(", ")}.`,
+      `पहले इस ${hi} का नाप पूरा करें। बाकी: ${missing.map(field => field.hindi).join(", ")}।`
+    ), saved: null };
+  }
+  if (!active.customer) {
+    return { blocked: say3(`Say the customer's name to save the ${en} first.`, `ముందు ఈ ${te} సేవ్ చేయడానికి కస్టమర్ పేరు చెప్పండి.`, `पहले इस ${hi} को सेव करने के लिए ग्राहक का नाम बोलें।`), saved: null };
+  }
+  runTurn(active, "done", lang);
+  persistFitting();
+  const name = active.customer;
+  return { blocked: null, saved: say3(`${name}'s ${en} saved.`, `${name} ${te} సేవ్ అయింది.`, `${name} के ${hi} का नाप सेव हो गया।`) };
+}
+
+function startFitting(fitting) {
+  editingName = undefined;
+  pendingReuse = undefined;
+  lookup = undefined;
+  selectedSavedId = undefined;
+  state.garment = fitting.garment;
+  state.active = fitting;
+  persist();
+}
+
+const join3 = (...replies) => say3(
+  replies.filter(Boolean).map(reply => reply.text).join(" "),
+  replies.filter(Boolean).map(reply => reply.speech).join(" "),
+  replies.filter(Boolean).map(reply => reply.hindi).join(" ")
+);
+
+function setQuantity(fitting, quantity) {
+  if (quantity > 1) fitting.quantity = quantity;
+  else delete fitting.quantity;
+}
+
+function quantityReply(fitting) {
+  const quantity = fitting.quantity ?? 1;
+  const [en, te, hi] = piece(fitting.garment, quantity);
+  const who = fitting.customer;
+  if (quantity === 1) return say3(`One ${en}${who ? ` for ${who}` : ""}.`, `${who ? who + " కోసం " : ""}ఒక ${te}.`, `${who ? who + " के लिए " : ""}एक ${hi}।`);
+  return say3(
+    `${quantity} ${en}${who ? ` for ${who}` : ""}, all with the same measurements.`,
+    `${who ? who + " కోసం " : ""}${quantity} ${te}, అన్నీ ఒకే కొలతలతో.`,
+    `${who ? who + " के लिए " : ""}${quantity} ${hi}, सब एक ही नाप से।`
+  );
+}
+
+function nextGarmentTurn(garment, quantity) {
+  const source = orderSource();
+  if (!source?.customer) {
+    return say3("Say the customer's name first, then the next piece.", "ముందు కస్టమర్ పేరు చెప్పండి, తర్వాత తదుపరి దుస్తులు.", "पहले ग्राहक का नाम बोलें, फिर अगला कपड़ा।");
+  }
+  // Never drop work: a finished draft is saved first, an unfinished one with measurements blocks the switch.
+  const { blocked, saved } = settleDraft();
+  if (blocked) return blocked;
+  const from = source.garment ?? "blouse";
+  const carried = sharedMeasurements(from, garment, source.values ?? {});
+  const fitting = { ...newFitting(garment), customer: source.customer };
+  carried.forEach(field => { fitting.values[field.id] = source.values[field.id]; });
+  if (carried.length) fitting.carried = { ...fitting.values };
+  setQuantity(fitting, quantity ?? 1);
+  startFitting(fitting);
+  const name = fitting.customer;
+  const [en, te, hi] = piece(garment, fitting.quantity);
+  const count = fitting.quantity ? `${fitting.quantity} ` : "";
+  const intro = say3(`${count}${en} for ${name}.`.replace(/^./u, c => c.toUpperCase()), `${name} కోసం ${count}${te}.`, `${name} के लिए ${count}${hi}।`);
+  if (!carried.length) return join3(saved, intro, say3("Say the measurements.", "కొలతలు చెప్పండి.", "नाप बोलें।"));
+  const [fromEn, fromTe, fromHi] = piece(from);
+  const all = carried.length === fieldsFor(garment).length;
+  return join3(saved, intro, say3(
+    `From the ${fromEn}: ${carried.map(field => `${field.label.toLowerCase()} ${fitting.values[field.id]} in`).join(", ")}. ${all ? "Say Done to save, or change any measurement." : "Say the remaining measurements."}`,
+    `${fromTe} నుంచి: ${carried.map(field => `${field.speech} ${fitting.values[field.id]} అంగుళాలు`).join(", ")}. ${all ? "సేవ్ చేయడానికి అయిపోయింది అనండి." : "మిగతా కొలతలు చెప్పండి."}`,
+    `${fromHi} से: ${carried.map(field => `${field.hindi} ${fitting.values[field.id]} इंच`).join(", ")}। ${all ? "सेव करने के लिए हो गया बोलें।" : "बाकी नाप बोलें।"}`
+  ));
+}
+
+function nextCustomerTurn(name) {
+  if (name) {
+    name = cleanCustomerName(name);
+    const error = customerNameError(name, lang);
+    if (error) return error;
+  }
+  const { blocked, saved } = settleDraft();
+  if (blocked) return blocked;
+  const garment = state.active?.garment ?? state.garment ?? "blouse";
+  startFitting({ ...newFitting(garment), customer: name });
+  const [en, te, hi] = piece(garment);
+  const intro = name
+    ? say3(`New ${en} fitting for ${name}. Say the measurements.`, `${name} కోసం కొత్త ${te} ఫిట్టింగ్. కొలతలు చెప్పండి.`, `${name} के लिए नई ${hi} फिटिंग। नाप बोलें।`)
+    : say3(`New ${en} fitting. Say the customer's name.`, `కొత్త ${te} ఫిట్టింగ్. కస్టమర్ పేరు చెప్పండి.`, `नई ${hi} फिटिंग। ग्राहक का नाम बोलें।`);
+  return join3(saved, intro);
+}
+
+function orderTurn(transcript) {
+  const command = parseOrderCommand(transcript);
+  if (!command) return null;
+  if (command.type === "customer") return nextCustomerTurn(command.name);
+  if (command.type === "garment") return nextGarmentTurn(command.garment, command.quantity);
+  const source = orderSource();
+  const current = source?.garment ?? state.garment ?? "blouse";
+  // "Two pants" while on a shirt means the next garment; "Three shirts" on a shirt sets the count.
+  if (command.garment && command.garment !== current && source?.customer) {
+    return nextGarmentTurn(command.garment, command.quantity);
+  }
+  const target = state.active ?? source;
+  if (!target) return say3("Start a fitting first.", "ముందుగా కొత్త ఫిట్టింగ్ మొదలుపెట్టండి.", "पहले नई फिटिंग शुरू करें।");
+  setQuantity(target, command.quantity);
+  persist();
+  return quantityReply(target);
+}
+
 function copySavedFitting(record) {
   editingName = undefined;
   state.garment = record.garment ?? "blouse";
@@ -318,6 +456,8 @@ function render() {
   });
   input.placeholder = t(isBlouse ? "placeholder" : `${garment}Placeholder`);
   byId("customer").textContent = active?.customer || t("customer");
+  byId("quantity").hidden = !(active?.quantity > 1);
+  byId("quantity").textContent = active?.quantity > 1 ? `× ${active.quantity}` : "";
   byId("name-editor").hidden = !editingName;
   byId("edit-name").hidden = !active || Boolean(active.savedAt || editingName);
   const values = active?.values ?? {};
@@ -404,7 +544,7 @@ function renderJobs() {
     const row = document.createElement("article");
     row.className = "job-row";
     const title = document.createElement("strong");
-    title.textContent = `${job.customer} · ${job.title || t(job.garment)}`;
+    title.textContent = `${job.customer} · ${job.title || t(job.garment)}${job.quantity > 1 ? ` × ${job.quantity}` : ""}`;
     const date = document.createElement("p");
     const displayDate = new Date(job.dueDate + "T12:00:00").toLocaleDateString(`${lang}-IN`, { dateStyle: "medium" });
     date.textContent = `${t("jobDue")} · ${displayDate}`;
@@ -630,6 +770,11 @@ function submitTurn(transcript) {
   }
   if (isFittingReuseCommand(transcript)) {
     showTurn(requestReuse(state.saved.find(record => record.id === selectedSavedId)));
+    return;
+  }
+  const order = orderTurn(transcript);
+  if (order) {
+    showTurn(order);
     return;
   }
   const active = state.active;
