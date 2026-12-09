@@ -153,15 +153,26 @@
 </div>
 </div>
 <dl id="measurements"></dl>
+<button id="add-current-job" class="primary" type="button" data-copy="jobAdd" hidden>Add stitching job</button>
 </div>
 </section>
 </div>
 <section class="panel history" id="history-panel" aria-labelledby="history-title"><div class="history-head"><h2 id="history-title"><span data-copy="history">Saved fittings</span> <span id="history-count" class="count"></span></h2><button id="clear-lookup" class="pill" type="button" data-copy="clearLookup" hidden>Show all fittings</button></div><div id="history"></div></section>
 <section class="panel history" id="jobs-panel" aria-labelledby="jobs-title">
-<h2 id="jobs-title" data-copy="jobsTitle">Stitching jobs</h2>
-<form id="job-editor" hidden>
-<strong id="job-customer"></strong>
+<div class="history-head"><h2 id="jobs-title" data-copy="jobsTitle">Stitching jobs</h2><button id="add-job" class="primary" type="button" data-copy="jobAdd" hidden>Add stitching job</button></div>
+<div id="jobs"></div>
+</section>
+</main>
+<dialog id="job-dialog" class="panel" aria-labelledby="job-heading">
+<h2 id="job-heading" data-copy="jobAdd">Add stitching job</h2>
+<form id="job-editor">
+<label id="job-fitting-label" for="job-fitting" data-copy="jobFitting">Saved fitting</label>
+<select id="job-fitting"></select>
+<strong id="job-customer" hidden></strong>
+<label for="job-transcript" data-copy="jobDictation">Dictate job details</label>
+<input id="job-transcript" type="text" autocomplete="off">
 <p class="muted" data-copy="jobVoiceHelp"></p>
+<p id="job-feedback" role="status" aria-live="polite"></p>
 <label for="job-title" data-copy="jobItem">Piece name</label>
 <input id="job-title" type="text" maxlength="80" autocomplete="off">
 <label for="job-due" data-copy="jobDue">Due date</label>
@@ -170,9 +181,7 @@
 <textarea id="job-notes" rows="3" maxlength="500"></textarea>
 <div class="name-actions"><button class="primary" type="submit" data-copy="jobSave">Save job</button><button id="cancel-job" type="button" data-copy="cancelName">Cancel</button></div>
 </form>
-<div id="jobs"></div>
-</section>
-</main>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span class="toast-check" aria-hidden="true"></span><span id="toast-text"></span></div>
 </body>
 </html>

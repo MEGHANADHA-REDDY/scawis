@@ -112,8 +112,8 @@ Saved fittings stay in the browser on the **same device, browser profile, and si
 
 ## Track stitching jobs and pickup dates
 
-1. Open a card under **Saved fittings** and choose **Add stitching job**.
-2. Enter a name for the piece, choose a due date, and add stitching instructions. Or use Wispr Flow in the same **Dictation** field while the job form is open. Say **“Blue shirt. Due 12 December. Slim fit, no chest pocket.”** For Hindi or Telugu, use the example shown in the form. Use a date with the day and month, or pick one on the calendar.
+1. Tap **Add stitching job** on the measurement card right after saving a fitting. To use an older card, tap **Add stitching job** under **Stitching jobs** and choose the fitting in the form.
+2. The **Dictate job details** field in the form is ready for Wispr Flow. Say **“Blue shirt. Due 12 December. Slim fit, no chest pocket.”** For Hindi or Telugu, use the example shown in the form. You can edit any field, including picking a date on the calendar.
 3. Review the fields and tap **Save job**. Open the same fitting again to add another piece, for example **“White shirt. Due 15 December. Regular fit, add a chest pocket.”**
 4. Find both pieces under **Stitching jobs**. Pending jobs are sorted by due date. Use **Edit job** for a changed pickup date or instructions and **Mark ready** when stitching is complete.
 

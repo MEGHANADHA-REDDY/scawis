@@ -17,6 +17,7 @@ let selectedSavedId;
 let pendingReuse;
 let editingName;
 let editingJob;
+let jobTranscriptTimer;
 let storageAvailable = true;
 let lastRender = { id: undefined, values: {} };
 let justSavedId;
@@ -361,24 +362,37 @@ function render() {
 
 function openJobEditor(fitting, job = null) {
   clearTimeout(autoSubmitTimer);
-  input.value = "";
+  clearTimeout(jobTranscriptTimer);
   if (hasOfflineVoice) primePlayback();
-  editingJob = { fitting, job };
+  editingJob = { job };
   pendingReuse = undefined;
-  byId("job-customer").textContent = `${fitting.customer} · ${t(fitting.garment ?? "blouse")}`;
+  const picker = byId("job-fitting");
+  byId("job-heading").textContent = t(job ? "jobEdit" : "jobAdd");
+  picker.hidden = byId("job-fitting-label").hidden = Boolean(job);
+  byId("job-customer").hidden = !job;
+  byId("job-customer").textContent = job ? `${job.customer} · ${t(job.garment)}` : "";
+  picker.replaceChildren(...(job ? [] : state.saved.map(record => {
+    const option = document.createElement("option");
+    option.value = record.id;
+    const date = new Date(record.savedAt).toLocaleString(`${lang}-IN`, { dateStyle: "medium", timeStyle: "short" });
+    option.textContent = `${record.customer} · ${t(record.garment ?? "blouse")} · ${date}`;
+    return option;
+  })));
+  if (fitting && !job) picker.value = fitting.id;
+  const transcript = byId("job-transcript");
+  transcript.value = "";
+  transcript.placeholder = t("jobVoicePlaceholder");
+  byId("job-feedback").textContent = "";
   byId("job-title").value = job?.title ?? "";
   byId("job-due").value = job?.dueDate ?? "";
   byId("job-notes").value = job?.notes ?? "";
-  renderJobs();
-  showReply(localizedReply("jobDateHelp"));
-  input.focus();
-  byId("jobs-panel").scrollIntoView({ block: "nearest" });
+  byId("job-dialog").showModal();
+  transcript.focus();
 }
 
 function renderJobs() {
-  byId("job-editor").hidden = !editingJob;
-  const garment = state.active?.garment ?? state.garment ?? "blouse";
-  input.placeholder = t(editingJob ? "jobVoicePlaceholder" : garment === "blouse" ? "placeholder" : `${garment}Placeholder`);
+  byId("add-job").hidden = !state.saved.length;
+  byId("add-current-job").hidden = !state.active?.savedAt;
   const list = byId("jobs");
   const today = localDate();
   const jobs = [...state.jobs].sort((a, b) => Number(a.ready) - Number(b.ready) || a.dueDate.localeCompare(b.dueDate));
@@ -424,11 +438,18 @@ function renderJobs() {
   }));
 }
 
-byId("cancel-job").addEventListener("click", () => {
+function closeJobEditor() {
+  clearTimeout(jobTranscriptTimer);
   editingJob = undefined;
-  renderJobs();
-  showReply(lastReply);
-  input.focus();
+  byId("job-dialog").close();
+}
+
+byId("add-job").addEventListener("click", () => openJobEditor(state.saved[0]));
+byId("add-current-job").addEventListener("click", () => openJobEditor(state.active));
+byId("cancel-job").addEventListener("click", closeJobEditor);
+byId("job-dialog").addEventListener("cancel", event => {
+  event.preventDefault();
+  closeJobEditor();
 });
 
 byId("job-editor").addEventListener("submit", event => {
@@ -440,20 +461,52 @@ byId("job-editor").addEventListener("submit", event => {
     notes: byId("job-notes").value.trim()
   };
   if (editingJob.job) Object.assign(editingJob.job, details);
-  else state.jobs.push(makeJob(editingJob.fitting, details));
-  editingJob = undefined;
+  else {
+    const fitting = state.saved.find(record => record.id === byId("job-fitting").value);
+    if (!fitting) return;
+    state.jobs.push(makeJob(fitting, details));
+  }
+  closeJobEditor();
   persist();
-  showTurn(localizedReply("jobSaved"));
-  byId("jobs-panel").scrollIntoView({ block: "nearest" });
+  renderJobs();
+  say(localizedReply("jobSaved"));
+  showToast(t("jobSaved"));
+});
+
+function processJobDictation() {
+  clearTimeout(jobTranscriptTimer);
+  const field = byId("job-transcript");
+  const transcript = field.value.trim();
+  if (!editingJob || !transcript) return;
+  if (/^(?:save job|పని సేవ్ చేయండి|काम सेव करें)[.!?।]*$/iu.test(transcript)) {
+    field.value = "";
+    byId("job-editor").requestSubmit();
+    return;
+  }
+  const job = parseJobSpeech(transcript);
+  if (job?.title) byId("job-title").value = job.title.slice(0, 80);
+  if (job) byId("job-due").value = job.dueDate;
+  if (job?.notes) byId("job-notes").value = job.notes.slice(0, 500);
+  const reply = localizedReply(job?.dueDate ? "jobReview" : "jobDateHelp");
+  byId("job-feedback").textContent = replyText(reply);
+  if (job?.dueDate) field.value = "";
+}
+
+function scheduleJobDictation(event) {
+  clearTimeout(jobTranscriptTimer);
+  if (!event.isComposing) jobTranscriptTimer = setTimeout(processJobDictation, 700);
+}
+
+byId("job-transcript").addEventListener("input", scheduleJobDictation);
+byId("job-transcript").addEventListener("compositionend", scheduleJobDictation);
+byId("job-transcript").addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  processJobDictation();
 });
 
 byId("new").addEventListener("click", () => {
   if (hasOfflineVoice) primePlayback();
-  if (editingJob) {
-    byId("job-editor").scrollIntoView({ block: "nearest" });
-    byId("job-due").focus();
-    return;
-  }
   if (state.active && !state.active.savedAt) {
     const okay = window.confirm(t("discard"));
     if (!okay) return;
@@ -566,21 +619,6 @@ byId("name-editor").addEventListener("submit", event => {
 function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim()) return;
-  if (editingJob) {
-    if (/^(?:save job|పని సేవ్ చేయండి|काम सेव करें)[.!?।]*$/iu.test(transcript.trim())) {
-      input.value = "";
-      byId("job-editor").requestSubmit();
-      return;
-    }
-    const job = parseJobSpeech(transcript);
-    if (job?.title) byId("job-title").value = job.title.slice(0, 80);
-    if (job?.dueDate) byId("job-due").value = job.dueDate;
-    else if (job) byId("job-due").value = "";
-    if (job?.notes) byId("job-notes").value = job.notes.slice(0, 500);
-    showTurn(localizedReply(job?.dueDate ? "jobReview" : "jobDateHelp"));
-    byId("jobs-panel").scrollIntoView({ block: "nearest" });
-    return;
-  }
   if (pendingReuse) {
     const record = pendingReuse;
     pendingReuse = undefined;
