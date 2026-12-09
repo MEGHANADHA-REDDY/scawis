@@ -242,6 +242,19 @@ dl { margin: 1.1rem 0 0; }
 .job-row { border-top: 1px solid var(--line); padding: .9rem 0; }
 .job-row p { margin: .3rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .job-row .name-actions { margin-top: .65rem; }
+/* Status colours: red overdue, yellow due today, green ready. */
+.job-row { --status: var(--line); }
+[data-status="overdue"] { --status: #C0392B; --status-ink: #fff; }
+[data-status="today"] { --status: #E0A81E; --status-ink: #2F2A10; }
+[data-status="ready"] { --status: #3E8E4F; --status-ink: #fff; }
+.job-row[data-status] { border-top: 0; border-left: 7px solid var(--status); border-radius: 12px; margin-bottom: .7rem; padding: .85rem .9rem; background: color-mix(in srgb, var(--status) 10%, var(--paper)); }
+.job-row[data-status="upcoming"] { background: var(--paper); border: 1px solid var(--line); border-left-width: 7px; }
+.job-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .7rem; }
+.status-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .7rem; border-radius: 999px; background: var(--status); color: var(--status-ink); font-size: .85rem; font-weight: 700; white-space: nowrap; }
+.status-pill::before, .job-legend span::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; opacity: .85; }
+.job-legend { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .8rem; }
+.job-legend[hidden] { display: none; }
+.job-legend span { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .8rem; border-radius: 999px; background: var(--status); color: var(--status-ink); font-weight: 700; font-size: .9rem; }
 
 /* ---------- responsive & motion ---------- */
 @media (max-width: 760px) {
@@ -458,4 +471,7 @@ form:focus-within kbd.hint { visibility: hidden; }
 .wa-send { display: inline-flex; align-items: center; gap: .45rem; padding: .6rem 1.15rem; border-radius: 999px; background: var(--forest); color: var(--paper); font-weight: 600; text-decoration: none; }
 .wa-send::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #5fc77a; }
 .wa-send:hover { background: #3d5239; }
+.call-link { display: inline-flex; align-items: center; padding: .6rem 1.15rem; border-radius: 999px; border: 1px solid var(--forest); color: var(--forest); font-weight: 600; text-decoration: none; }
+.call-link::before { content: "☎"; margin-right: .4rem; }
+.call-link:hover { background: rgba(61, 82, 57, .08); }
 .job-row .name-actions .muted { flex-basis: 100%; margin: .2rem 0 0; font-size: .9rem; }

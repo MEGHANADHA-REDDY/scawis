@@ -26,6 +26,7 @@ const copy = {
   "jobReady": ["Ready", "సిద్ధం", "तैयार"],
   "jobMarkReady": ["Mark ready", "సిద్ధంగా గుర్తించండి", "तैयार चिह्नित करें"],
   "jobMarkOpen": ["Mark pending", "పెండింగ్‌గా గుర్తించండి", "बाकी चिह्नित करें"],
+  "jobToday": ["Due today", "ఈరోజు ఇవ్వాలి", "आज देना है"],
   "jobOverdue": ["Overdue", "గడువు దాటింది", "तारीख निकल गई"],
   "notebook": [
     "Fitting notebook",
@@ -211,6 +212,7 @@ const copy = {
   "editName": ["Edit name / phone", "పేరు / ఫోన్ మార్చండి", "नाम / फ़ोन बदलें"],
   "phoneInput": ["Phone (optional)", "ఫోన్ నంబర్ (ఐచ్ఛికం)", "फ़ोन नंबर (वैकल्पिक)"],
   "phoneInvalid": ["Enter a 10-digit mobile number, or leave it empty.", "10 అంకెల మొబైల్ నంబర్ ఇవ్వండి లేదా ఖాళీగా వదలండి.", "10 अंकों का मोबाइल नंबर डालें या खाली छोड़ें।"],
+  "callCustomer": ["Call", "కాల్ చేయండి", "कॉल करें"],
   "sendWhatsapp": ["Send on WhatsApp", "వాట్సాప్‌లో పంపండి", "व्हाट्सएप पर भेजें"],
   "phoneMissing": ["Add the customer's phone with Edit name / phone to send a WhatsApp message.", "వాట్సాప్ సందేశం కోసం పేరు / ఫోన్ మార్చండి లో కస్టమర్ ఫోన్ నంబర్ జోడించండి.", "व्हाट्सएप संदेश के लिए नाम / फ़ोन बदलें में ग्राहक का नंबर जोड़ें।"],
   "nameInput": ["Exact customer name", "కస్టమర్ పేరు", "ग्राहक का सही नाम"],

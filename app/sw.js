@@ -1,6 +1,6 @@
 // Keeps the app shell on the device so Bolkar Fit opens and records fittings without internet.
 // Bump VERSION when the file list changes; content changes are picked up by the network-first fetch.
-const VERSION = "bolkar-fit-v2";
+const VERSION = "bolkar-fit-v4";
 const SHELL = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const SHELL = [
   "./history.mjs",
   "./jobs.mjs",
   "./orders.mjs",
+  "./demo.mjs",
   "./language.mjs",
   "./playback.mjs",
   "./manifest.webmanifest",

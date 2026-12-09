@@ -3,6 +3,7 @@ import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
 import { localDate, makeJob, parseJobSpeech } from "./jobs.mjs";
+import { addDemoData } from "./demo.mjs";
 import { formatPhone, garmentNames, normalizePhone, parseOrderCommand, readPhone, sharedMeasurements, whatsappLink } from "./orders.mjs";
 
 const key = "bolkar-fit-v1";
@@ -31,6 +32,11 @@ try {
   storageAvailable = false;
 }
 if (!Array.isArray(state.jobs)) state.jobs = [];
+if (new URLSearchParams(location.search).has("demo")) {
+  addDemoData(state);
+  history.replaceState(null, "", location.pathname);
+  try { localStorage.setItem(key, JSON.stringify(state)); } catch { storageAvailable = false; }
+}
 let lang = languages.includes(state.lang) ? state.lang : "te";
 const t = key => uiText(key, lang);
 const localizedReply = key => ({ text: uiText(key, "en"), speech: uiText(key, "te"), hindi: uiText(key, "hi") });
@@ -550,12 +556,24 @@ function readyMessage(job) {
   }[lang];
 }
 
+const statusLabels = { overdue: "jobOverdue", today: "jobToday", ready: "jobReady" };
+
 function renderJobs() {
   byId("add-job").hidden = !state.saved.length;
   byId("add-current-job").hidden = !state.active?.savedAt;
   const list = byId("jobs");
   const today = localDate();
   const jobs = [...state.jobs].sort((a, b) => Number(a.ready) - Number(b.ready) || a.dueDate.localeCompare(b.dueDate));
+  const legend = byId("job-legend");
+  const statusOf = job => job.ready ? "ready" : job.dueDate < today ? "overdue" : job.dueDate === today ? "today" : "upcoming";
+  const counts = jobs.reduce((all, job) => ({ ...all, [statusOf(job)]: (all[statusOf(job)] ?? 0) + 1 }), {});
+  legend.replaceChildren(...["overdue", "today", "ready"].filter(status => counts[status]).map(status => {
+    const item = document.createElement("span");
+    item.dataset.status = status;
+    item.textContent = `${counts[status]} ${t(statusLabels[status])}`;
+    return item;
+  }));
+  legend.hidden = !legend.childElementCount;
   if (!jobs.length) {
     list.textContent = t("jobsEmpty");
     return;
@@ -563,12 +581,21 @@ function renderJobs() {
   list.replaceChildren(...jobs.map(job => {
     const row = document.createElement("article");
     row.className = "job-row";
+    row.dataset.status = statusOf(job);
+    const head = document.createElement("div");
+    head.className = "job-head";
     const title = document.createElement("strong");
     title.textContent = `${job.customer} · ${job.title || t(job.garment)}${job.quantity > 1 ? ` × ${job.quantity}` : ""}`;
     const date = document.createElement("p");
     const displayDate = new Date(job.dueDate + "T12:00:00").toLocaleDateString(`${lang}-IN`, { dateStyle: "medium" });
     date.textContent = `${t("jobDue")} · ${displayDate}`;
-    if (job.ready || job.dueDate < today) date.textContent += ` · ${t(job.ready ? "jobReady" : "jobOverdue")}`;
+    head.append(title);
+    if (statusLabels[row.dataset.status]) {
+      const pill = document.createElement("span");
+      pill.className = "status-pill";
+      pill.textContent = t(statusLabels[row.dataset.status]);
+      head.append(pill);
+    }
     const notes = document.createElement("p");
     notes.textContent = job.notes;
     notes.hidden = !job.notes;
@@ -593,8 +620,15 @@ function renderJobs() {
       renderJobs();
     });
     actions.append(edit, ready);
+    const phone = phoneFor(job);
+    if (phone) {
+      const call = document.createElement("a");
+      call.className = "call-link";
+      call.href = `tel:+91${phone}`;
+      call.textContent = `${t("callCustomer")} ${formatPhone(phone)}`;
+      actions.append(call);
+    }
     if (job.ready) {
-      const phone = phoneFor(job);
       if (phone) {
         const send = document.createElement("a");
         send.className = "wa-send";
@@ -610,7 +644,7 @@ function renderJobs() {
         actions.append(hint);
       }
     }
-    row.append(title, date, notes, measurements, actions);
+    row.append(head, date, notes, measurements, actions);
     return row;
   }));
 }
