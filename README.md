@@ -36,7 +36,7 @@ Open **[http://localhost:8080](http://localhost:8080/)** on the computer running
 
 The **same Dictation field** handles measurements, confirmations, lookup, and reuse. You can search for a saved fitting without starting a new one.
 
-Check the spelling shown on the card after dictating a name. In English mode, a name transcribed in Telugu or Devanagari prompts you to retry with English selected in Wispr Flow. If Flow uses the wrong spelling, say the letters (“Name R O C H A N”) or choose **Edit name** to type it exactly. **Edit name** is also available on saved cards.
+Check the spelling shown on the card after dictating a name. In English mode, a name transcribed in Telugu or Devanagari prompts you to retry with English selected in Wispr Flow. If Flow uses the wrong spelling, say the letters (“Name R O C H A N”) or choose **Edit name / phone** to type it exactly. **Edit name / phone** is also available on saved cards.
 
 ## Try the complete workflow
 
@@ -128,6 +128,10 @@ Say these in the same **Dictation** field. Each is understood in English, Telugu
 | Three shirts, same measurements. | మూడు షర్టులు, ఒకే కొలతలు. | तीन शर्ट, एक ही नाप। | The card shows **× 3**. Saved cards and stitching jobs made from this fitting keep the count. |
 | Now pants. | ఇప్పుడు ప్యాంటు. | अब पैंट। | Saves the finished shirt and starts pants for the same customer. Measurements both garments share, such as **waist**, are filled in already. |
 | Next customer, Priya. | తర్వాతి కస్టమర్ ప్రియ. | अगला ग्राहक प्रिया। | Saves the finished fitting and starts a new one for Priya. |
+
+| Phone 98480 12345. | ఫోన్ నంబర్ 98480 12345. | फ़ोन नंबर 98480 12345। | Saves the customer's mobile number under their name. You can also say it with the name: “Customer name Ravi, phone 98480 12345.” |
+
+When a stitching job is marked **Ready**, a **Send on WhatsApp** button opens WhatsApp with a message telling the customer their stitching is ready, in the app's language. You still tap Send in WhatsApp. The number is optional, stays on this device, and can be typed or fixed with **Edit name / phone**.
 
 The app never drops work. If the current garment is only half measured, it lists the missing measurements instead of moving on. “Now pants” also works right after opening an old card with “Show Ravi’s shirt fitting”.
 

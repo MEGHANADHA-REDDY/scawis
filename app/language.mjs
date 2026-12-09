@@ -1,8 +1,8 @@
 const copy = {
   "orderHelp": [
-    "More pieces or people: say “Three shirts, same measurements”, “Now pants” (waist carries over), or “Next customer, Priya”.",
-    "ఎక్కువ దుస్తులు లేదా వ్యక్తులు: “మూడు షర్టులు, ఒకే కొలతలు”, “ఇప్పుడు ప్యాంటు” (నడుము కొలత వస్తుంది), లేదా “తర్వాతి కస్టమర్ ప్రియ” అని చెప్పండి.",
-    "ज़्यादा कपड़े या लोग: “तीन शर्ट, एक ही नाप”, “अब पैंट” (कमर का नाप आ जाएगा), या “अगला ग्राहक प्रिया” बोलें।"
+    "More pieces or people: say “Three shirts, same measurements”, “Now pants” (waist carries over), or “Next customer, Priya”. Say “Phone 98480 12345” to save the customer's number for WhatsApp.",
+    "ఎక్కువ దుస్తులు లేదా వ్యక్తులు: “మూడు షర్టులు, ఒకే కొలతలు”, “ఇప్పుడు ప్యాంటు” (నడుము కొలత వస్తుంది), లేదా “తర్వాతి కస్టమర్ ప్రియ” అని చెప్పండి. వాట్సాప్ కోసం “ఫోన్ నంబర్ 98480 12345” అనండి.",
+    "ज़्यादा कपड़े या लोग: “तीन शर्ट, एक ही नाप”, “अब पैंट” (कमर का नाप आ जाएगा), या “अगला ग्राहक प्रिया” बोलें। व्हाट्सएप के लिए “फ़ोन नंबर 98480 12345” बोलें।"
   ],
   "jobAdd": ["Add stitching job", "కుట్టు పని జోడించండి", "सिलाई का काम जोड़ें"],
   "jobsTitle": ["Stitching jobs", "కుట్టు పనులు", "सिलाई के काम"],
@@ -208,7 +208,11 @@ const copy = {
     "కస్టమర్ పేరు ఇంకా నమోదు కాలేదు",
     "ग्राहक का नाम बाकी है"
   ],
-  "editName": ["Edit name", "పేరు మార్చండి", "नाम बदलें"],
+  "editName": ["Edit name / phone", "పేరు / ఫోన్ మార్చండి", "नाम / फ़ोन बदलें"],
+  "phoneInput": ["Phone (optional)", "ఫోన్ నంబర్ (ఐచ్ఛికం)", "फ़ोन नंबर (वैकल्पिक)"],
+  "phoneInvalid": ["Enter a 10-digit mobile number, or leave it empty.", "10 అంకెల మొబైల్ నంబర్ ఇవ్వండి లేదా ఖాళీగా వదలండి.", "10 अंकों का मोबाइल नंबर डालें या खाली छोड़ें।"],
+  "sendWhatsapp": ["Send on WhatsApp", "వాట్సాప్‌లో పంపండి", "व्हाट्सएप पर भेजें"],
+  "phoneMissing": ["Add the customer's phone with Edit name / phone to send a WhatsApp message.", "వాట్సాప్ సందేశం కోసం పేరు / ఫోన్ మార్చండి లో కస్టమర్ ఫోన్ నంబర్ జోడించండి.", "व्हाट्सएप संदेश के लिए नाम / फ़ोन बदलें में ग्राहक का नंबर जोड़ें।"],
   "nameInput": ["Exact customer name", "కస్టమర్ పేరు", "ग्राहक का सही नाम"],
   "applyName": ["Update name", "పేరు మార్చండి", "नाम अपडेट करें"],
   "cancelName": ["Cancel", "రద్దు", "रद्द करें"],

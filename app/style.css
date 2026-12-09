@@ -450,3 +450,12 @@ form:focus-within kbd.hint { visibility: hidden; }
 /* quantity tag on the card: "× 3" when several pieces share the same measurements */
 .qty { display: inline-block; margin: .35rem 0 .1rem; padding: .1rem .65rem; border-radius: 999px; background: var(--forest); color: var(--paper); font: 500 .85rem/1.5 var(--mono); }
 .qty[hidden] { display: none; }
+
+/* customer phone under the name, and the WhatsApp send button on ready jobs */
+.phone { margin-top: .3rem; font: 500 .92rem var(--mono); color: var(--moss); letter-spacing: .02em; }
+.phone::before { content: "☎ "; color: var(--sage); }
+.phone[hidden] { display: none; }
+.wa-send { display: inline-flex; align-items: center; gap: .45rem; padding: .6rem 1.15rem; border-radius: 999px; background: var(--forest); color: var(--paper); font-weight: 600; text-decoration: none; }
+.wa-send::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #5fc77a; }
+.wa-send:hover { background: #3d5239; }
+.job-row .name-actions .muted { flex-basis: 100%; margin: .2rem 0 0; font-size: .9rem; }

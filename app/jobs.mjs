@@ -79,6 +79,7 @@ export function makeJob(fitting, details) {
     garment: fitting.garment ?? "blouse",
     values: { ...fitting.values },
     quantity: fitting.quantity ?? 1,
+    phone: fitting.phone ?? "",
     ...details,
     ready: false
   };

@@ -111,10 +111,13 @@
 <div class="card-who">
 <p id="customer"></p>
 <span id="quantity" class="qty" hidden></span>
+<p id="phone" class="phone" hidden></p>
 <button id="edit-name" class="pill" type="button" data-copy="editName" hidden>Edit name</button>
 <form id="name-editor" hidden>
 <label for="name-input" data-copy="nameInput">Exact customer name</label>
 <input id="name-input" type="text" maxlength="60" autocomplete="off" required>
+<label for="phone-input" data-copy="phoneInput">Phone (optional)</label>
+<input id="phone-input" type="tel" inputmode="tel" maxlength="16" autocomplete="off" placeholder="98480 12345">
 <div class="name-actions"><button class="primary" type="submit" data-copy="applyName">Update name</button><button id="cancel-name" type="button" data-copy="cancelName">Cancel</button></div>
 <p id="name-error" role="status"></p>
 </form>

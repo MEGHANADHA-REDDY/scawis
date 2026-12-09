@@ -107,3 +107,37 @@ export const garmentNames = {
   shirt: { one: ["shirt", "షర్టు", "शर्ट"], many: ["shirts", "షర్టులు", "शर्ट"] },
   pants: { one: ["pants", "ప్యాంటు", "पैंट"], many: ["pants", "ప్యాంట్లు", "पैंट"] }
 };
+
+// ---------- customer phone number ----------
+// "Phone 98480 12345", "mobile number 9848012345", "ఫోన్ నంబర్ ...", "फ़ोन नंबर ...".
+// The phone part can follow other speech: "Customer name Ravi, phone 98480 12345".
+const phoneCue = /(?:^|[\s,.;।])((?:phone|mobile|contact|cell|whatsapp|ఫోన్|ఫోను|మొబైల్|వాట్సాప్|फ़ोन|फोन|मोबाइल|व्हाट्सएप)(?:\s*(?:number|no|నంబర్|నెంబర్|నంబరు|नंबर|नम्बर))?(?:\s*(?:is|ka|का|:))?\s*)([+\d०-९౦-౯][\d०-९౦-౯\s\-–]{0,20}[\d०-९౦-౯])[.!?।]?\s*$/iu;
+
+export function normalizePhone(text) {
+  let digits = String(text ?? "")
+    .replace(/[౦-౯]/gu, char => String(char.codePointAt(0) - 0xC66))
+    .replace(/[०-९]/gu, char => String(char.codePointAt(0) - 0x966))
+    .replace(/\D/gu, "");
+  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  return /^[6-9]\d{9}$/u.test(digits) ? digits : "";
+}
+
+export const formatPhone = phone => phone ? `${phone.slice(0, 5)} ${phone.slice(5)}` : "";
+
+// Returns { phone, raw, rest } when the utterance ends with a phone number, otherwise null.
+export function readPhone(transcript) {
+  const text = transcript.normalize("NFC").trim();
+  const match = text.match(phoneCue);
+  if (!match) return null;
+  return {
+    phone: normalizePhone(match[2]),
+    raw: match[2].trim(),
+    rest: text.slice(0, match.index).replace(/[\s,;:]+$/u, "").trim()
+  };
+}
+
+// Link that opens WhatsApp with the message typed; the tailor still taps Send.
+export function whatsappLink(phone, message) {
+  return `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+}

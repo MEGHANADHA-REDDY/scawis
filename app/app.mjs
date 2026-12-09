@@ -3,7 +3,7 @@ import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
 import { localDate, makeJob, parseJobSpeech } from "./jobs.mjs";
-import { garmentNames, parseOrderCommand, sharedMeasurements } from "./orders.mjs";
+import { formatPhone, garmentNames, normalizePhone, parseOrderCommand, readPhone, sharedMeasurements, whatsappLink } from "./orders.mjs";
 
 const key = "bolkar-fit-v1";
 const byId = id => document.getElementById(id);
@@ -355,6 +355,7 @@ function nextGarmentTurn(garment, quantity) {
   const from = source.garment ?? "blouse";
   const carried = sharedMeasurements(from, garment, source.values ?? {});
   const fitting = { ...newFitting(garment), customer: source.customer };
+  if (source.phone) fitting.phone = source.phone;
   carried.forEach(field => { fitting.values[field.id] = source.values[field.id]; });
   if (carried.length) fitting.carried = { ...fitting.values };
   setQuantity(fitting, quantity ?? 1);
@@ -412,6 +413,7 @@ function copySavedFitting(record) {
   editingName = undefined;
   state.garment = record.garment ?? "blouse";
   state.active = { ...newFitting(state.garment), customer: record.customer ?? "", values: { ...record.values } };
+  if (record.phone) state.active.phone = record.phone;
   pendingReuse = undefined;
   lookup = undefined;
   selectedSavedId = undefined;
@@ -458,6 +460,8 @@ function render() {
   byId("customer").textContent = active?.customer || t("customer");
   byId("quantity").hidden = !(active?.quantity > 1);
   byId("quantity").textContent = active?.quantity > 1 ? `× ${active.quantity}` : "";
+  byId("phone").hidden = !active?.phone;
+  byId("phone").textContent = active?.phone ? formatPhone(active.phone) : "";
   byId("name-editor").hidden = !editingName;
   byId("edit-name").hidden = !active || Boolean(active.savedAt || editingName);
   const values = active?.values ?? {};
@@ -530,6 +534,22 @@ function openJobEditor(fitting, job = null) {
   transcript.focus();
 }
 
+// The fitting's number wins, so a number added later reaches older jobs too.
+function phoneFor(job) {
+  const fitting = state.saved.find(record => record.id === job.fittingId);
+  return fitting ? fitting.phone : job.phone;
+}
+
+function readyMessage(job) {
+  const item = `${job.title || t(job.garment)}${job.quantity > 1 ? ` × ${job.quantity}` : ""}`;
+  const name = job.customer;
+  return {
+    en: `Namaste ${name}, your stitching is ready: ${item}. Please collect it at your convenience. Thank you!`,
+    te: `నమస్తే ${name} గారు, మీ కుట్టు పని సిద్ధంగా ఉంది: ${item}. మీకు వీలైనప్పుడు తీసుకెళ్లండి. ధన్యవాదాలు!`,
+    hi: `नमस्ते ${name} जी, आपकी सिलाई तैयार है: ${item}। अपनी सुविधा से ले जाएँ। धन्यवाद!`
+  }[lang];
+}
+
 function renderJobs() {
   byId("add-job").hidden = !state.saved.length;
   byId("add-current-job").hidden = !state.active?.savedAt;
@@ -573,6 +593,23 @@ function renderJobs() {
       renderJobs();
     });
     actions.append(edit, ready);
+    if (job.ready) {
+      const phone = phoneFor(job);
+      if (phone) {
+        const send = document.createElement("a");
+        send.className = "wa-send";
+        send.href = whatsappLink(phone, readyMessage(job));
+        send.target = "_blank";
+        send.rel = "noopener";
+        send.textContent = t("sendWhatsapp");
+        actions.append(send);
+      } else {
+        const hint = document.createElement("p");
+        hint.className = "muted";
+        hint.textContent = t("phoneMissing");
+        actions.append(hint);
+      }
+    }
     row.append(title, date, notes, measurements, actions);
     return row;
   }));
@@ -727,6 +764,7 @@ function openNameEditor(record) {
   byId("name-error").textContent = "";
   const nameInput = byId("name-input");
   nameInput.value = record.customer ?? "";
+  byId("phone-input").value = formatPhone(record.phone ?? "");
   render();
   nameInput.focus();
   nameInput.select();
@@ -747,8 +785,16 @@ byId("name-editor").addEventListener("submit", event => {
     byId("name-error").textContent = replyText(error);
     return;
   }
+  const typedPhone = byId("phone-input").value.trim();
+  const phone = normalizePhone(typedPhone);
+  if (typedPhone && !phone) {
+    byId("name-error").textContent = t("phoneInvalid");
+    return;
+  }
   const edited = editingName;
   editingName = undefined;
+  if (phone) edited.phone = phone;
+  else delete edited.phone;
   const reply = updateCustomerName(edited, name);
   if (edited.savedAt) lookup = undefined;
   if (state.active?.id === edited.id) state.active.customer = name;
@@ -756,32 +802,58 @@ byId("name-editor").addEventListener("submit", event => {
   showTurn(reply);
 });
 
-function submitTurn(transcript) {
-  clearTimeout(autoSubmitTimer);
-  if (!transcript.trim()) return;
+function replyFor(transcript) {
   if (pendingReuse) {
     const record = pendingReuse;
     pendingReuse = undefined;
     const answer = fittingConfirmation(transcript);
-    if (answer !== null) {
-      showTurn(answer ? copySavedFitting(record) : localizedReply("reuseKept"));
-      return;
-    }
+    if (answer !== null) return { reply: answer ? copySavedFitting(record) : localizedReply("reuseKept") };
   }
   if (isFittingReuseCommand(transcript)) {
-    showTurn(requestReuse(state.saved.find(record => record.id === selectedSavedId)));
-    return;
+    return { reply: requestReuse(state.saved.find(record => record.id === selectedSavedId)) };
   }
   const order = orderTurn(transcript);
-  if (order) {
-    showTurn(order);
-    return;
-  }
+  if (order) return { reply: order };
   const active = state.active;
   const found = lookupTurn(transcript);
   const reply = found ?? runTurn(active, transcript, lang);
   if (!found) persistFitting();
-  showTurn(reply, Boolean(found));
+  return { reply, browse: Boolean(found) };
+}
+
+// "Phone 98480 12345" saves the customer's number, also after a name in the same breath.
+function phoneTurn({ phone, raw }) {
+  const target = orderSource();
+  if (!target) return say3("Start a fitting first, then say the phone number.", "ముందు ఫిట్టింగ్ మొదలుపెట్టి, తర్వాత ఫోన్ నంబర్ చెప్పండి.", "पहले फिटिंग शुरू करें, फिर फ़ोन नंबर बोलें।");
+  if (!phone) {
+    return say3(
+      `${raw} doesn't look like a 10-digit mobile number. Say it again, or type it with Edit name / phone.`,
+      `${raw} సరైన 10 అంకెల మొబైల్ నంబర్ కాదు. మళ్ళీ చెప్పండి లేదా పేరు / ఫోన్ మార్చండి లో టైప్ చేయండి.`,
+      `${raw} 10 अंकों का मोबाइल नंबर नहीं लगता। फिर से बोलें या नाम / फ़ोन बदलें में टाइप करें।`
+    );
+  }
+  target.phone = phone;
+  persist();
+  const number = formatPhone(phone);
+  const who = target.customer;
+  return say3(
+    `Phone ${number} saved${who ? ` for ${who}` : ""}.`,
+    `${who ? who + " " : ""}ఫోన్ నంబర్ ${number} సేవ్ అయింది.`,
+    `${who ? who + " का " : ""}फ़ोन नंबर ${number} सेव हो गया।`
+  );
+}
+
+function submitTurn(transcript) {
+  clearTimeout(autoSubmitTimer);
+  if (!transcript.trim()) return;
+  const heard = readPhone(transcript);
+  if (!heard) {
+    const { reply, browse } = replyFor(transcript);
+    showTurn(reply, browse);
+    return;
+  }
+  const first = heard.rest ? replyFor(heard.rest).reply : null;
+  showTurn(join3(first, phoneTurn(heard)));
 }
 
 byId("form").addEventListener("submit", event => {
