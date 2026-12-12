@@ -1149,8 +1149,11 @@ async function extractTurn(transcript, active, previousActive, current, correcti
 async function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim() || input.disabled) return;
+  const saveEnding = /(?:^|[\s,.!?।])(?:save(?: (?:it|(?:the |this )?(?:order|fitting|measurements)|chey(?:i|u|yu)?|karo))?|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి| చెయ్యు| చేయు)?)\s*[.!?।]*\s*$/iu.exec(transcript);
+  const beforeSave = saveEnding ? transcript.slice(0, saveEnding.index).trim() : transcript;
+  const shouldSave = Boolean(saveEnding) && !/(?:don['’]?t|do not|never|should I|can I)\s*$/iu.test(beforeSave);
   if (orderReview) {
-    if (/^(?:save(?: (?:the |this )?(?:order|fitting|measurements))?|save chey(?:i|u|yu)?|save karo|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి)?)[.!?।\s]*$/iu.test(transcript.trim())) {
+    if (saveEnding && !transcript.slice(0, saveEnding.index).trim()) {
       input.value = "";
       byId("order-review-form").requestSubmit();
       return;
@@ -1169,6 +1172,7 @@ async function submitTurn(transcript) {
         "\nApply this correction and return the entire updated order: " + transcript,
         newFitting(pieces[0]?.garment), active, current, transcript);
       if (!updated) throw new Error("Incomplete correction");
+      if (shouldSave && orderReview) byId("order-review-form").requestSubmit();
     } catch {
       byId("order-review-status").textContent = "Could not apply the correction. Retry or edit the card.";
     } finally {
@@ -1189,7 +1193,10 @@ async function submitTurn(transcript) {
       byId("reply").textContent = "Reading the transcript with AI…";
       try {
         const draft = !active || active.savedAt ? newFitting(state.garment ?? active?.garment) : active;
-        if (await extractTurn(transcript, draft, active)) return;
+        if (await extractTurn(shouldSave && beforeSave ? beforeSave : transcript, draft, active)) {
+          if (shouldSave && orderReview) byId("order-review-form").requestSubmit();
+          return;
+        }
       } catch {
         // Keep the built-in parser usable if the key, model, or network is unavailable.
         if (state.active !== active) return;
