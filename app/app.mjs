@@ -885,7 +885,7 @@ async function extractTurn(transcript, active, previousActive = active) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ transcript, garment: active.garment ?? "blouse", today: localDate() }),
-    signal: AbortSignal.timeout(10000)
+    signal: AbortSignal.timeout(22000)
   });
   if (!response.ok) throw new Error("AI unavailable");
   const result = await response.json();
@@ -911,7 +911,10 @@ async function extractTurn(transcript, active, previousActive = active) {
   if (name && !customer) unclear.push("Customer name spelling or script");
   if (!lines.length && !unclear.length) return false;
   if (unclear.length) lines.push("Please repeat: " + unclear.join(", "));
-  if (!window.confirm("Review the details AI heard. Apply them to this draft?\n\n" + lines.join("\n"))) return true;
+  // A first name is visible and editable on the draft. Confirm replacements
+  // and measurement or job proposals before applying them.
+  const firstNameOnly = customer && !active.customer && !Object.keys(values).length && !hasJob && !unclear.length;
+  if (!firstNameOnly && !window.confirm("Review the details AI heard. Apply them to this draft?\n\n" + lines.join("\n"))) return true;
   state.active = active;
   if (customer) active.customer = customer;
   Object.assign(active.values, values);

@@ -45,7 +45,7 @@ def extract_transcript(key, transcript, garment, today, nvidia_model=DEFAULT_NVI
         }).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
     )
-    with urlopen(request, timeout=9) as response:
+    with urlopen(request, timeout=20) as response:
         answer = json.load(response)["choices"][0]["message"]["content"].strip()
     answer = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", answer, flags=re.I)
     return json.loads(answer)
