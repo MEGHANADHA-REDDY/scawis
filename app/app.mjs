@@ -595,6 +595,11 @@ async function notifyCustomer(group, ready) {
   link.target = "_blank"; link.rel = "noopener";
   link.textContent = "Open WhatsApp with " + (ready ? "pickup invoice" : "measurement card and invoice");
   box.replaceChildren(link);
+  if (!ready) {
+    // Voice saves finish asynchronously; same-tab navigation avoids popup blocking.
+    window.location.assign(link.href);
+    return;
+  }
   try {
     const status = await fetch("/api/ai-status").then(r => r.json());
     if (!status.whatsapp) return;
