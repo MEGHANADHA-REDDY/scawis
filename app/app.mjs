@@ -880,7 +880,7 @@ function phoneTurn({ phone, raw }) {
   );
 }
 
-async function extractTurn(transcript, active) {
+async function extractTurn(transcript, active, previousActive = active) {
   const response = await fetch("/api/extract", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -889,7 +889,7 @@ async function extractTurn(transcript, active) {
   });
   if (!response.ok) throw new Error("AI unavailable");
   const result = await response.json();
-  if (active !== state.active || active.savedAt) return true;
+  if (previousActive !== state.active || active.savedAt) return true;
   const name = typeof result.name === "string" ? cleanCustomerName(result.name) : "";
   const customer = name && !customerNameError(name, lang) ? name : "";
   const values = {};
@@ -908,9 +908,11 @@ async function extractTurn(transcript, active) {
   const hasJob = Object.values(job).some(Boolean);
   if (hasJob) lines.push([job.title, dueDate, job.notes].filter(Boolean).join(" · "));
   const unclear = Array.isArray(result.unclear) ? result.unclear.filter(value => typeof value === "string").slice(0, 5).map(value => value.slice(0, 100)) : [];
+  if (name && !customer) unclear.push("Customer name spelling or script");
   if (!lines.length && !unclear.length) return false;
   if (unclear.length) lines.push("Please repeat: " + unclear.join(", "));
   if (!window.confirm("Review the details AI heard. Apply them to this draft?\n\n" + lines.join("\n"))) return true;
+  state.active = active;
   if (customer) active.customer = customer;
   Object.assign(active.values, values);
   if (active.pending?.type === "name" && customer) active.pending = null;
@@ -934,12 +936,13 @@ async function submitTurn(transcript) {
     const active = state.active;
     const localCommand = /^(?:done|finish|save|yes|no|हाँ|नहीं|हो गया|सेव|అవును|కాదు|అయిపోయింది|సేవ్)(?:[.!?।\s]*$|\s)/iu.test(transcript.trim()) ||
       fittingLookup(transcript) || parseOrderCommand(transcript) || isFittingReuseCommand(transcript);
-    if (byId("ai-enabled").checked && active && !active.savedAt &&
-        !["replace", "save"].includes(active.pending?.type) && !pendingReuse && !localCommand) {
+    if (byId("ai-enabled").checked &&
+        !["replace", "save"].includes(active?.pending?.type) && !pendingReuse && !localCommand) {
       input.disabled = byId("process").disabled = true;
       byId("reply").textContent = "Reading the transcript with AI…";
       try {
-        if (await extractTurn(transcript, active)) return;
+        const draft = !active || active.savedAt ? newFitting(state.garment ?? active?.garment) : active;
+        if (await extractTurn(transcript, draft, active)) return;
       } catch {
         // Keep the built-in parser usable if the key, model, or network is unavailable.
         if (state.active !== active) return;
