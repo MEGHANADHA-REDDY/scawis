@@ -1,6 +1,10 @@
 import hmac
 import re
 from urllib.request import Request, urlopen
+import sqlite3
+import hashlib
+import secrets
+from contextlib import closing
 import argparse
 import io
 import json
@@ -12,7 +16,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from piper import PiperVoice
-from nvidia_ai import DEFAULT_NVIDIA_MODEL, FIELDS, extract_transcript
+from nvidia_ai import DEFAULT_NVIDIA_MODEL, FIELDS, extract_transcript, interpret_question
 
 
 ROOT = Path(__file__).resolve().parent
@@ -62,7 +66,47 @@ class FittingHandler(SimpleHTTPRequestHandler):
     def _headers_text(self):
         return b"".join(getattr(self, "_headers_buffer", [])).decode("latin-1")
 
+    def card_db(self):
+        directory = ROOT / "card-data"
+        directory.mkdir(exist_ok=True)
+        db = sqlite3.connect(directory / "cards.sqlite")
+        db.execute("CREATE TABLE IF NOT EXISTS cards (id TEXT PRIMARY KEY, digest TEXT UNIQUE, token TEXT NOT NULL)")
+        return db
+
+    def store_card(self):
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get_content_type() != "application/json" or not 0 < size <= 24000:
+                raise ValueError
+            token = json.loads(self.rfile.read(size))["token"]
+            if not isinstance(token, str) or not re.fullmatch(r"v2\.[A-Za-z0-9_-]+", token):
+                raise ValueError
+        except (ValueError, TypeError, KeyError):
+            self.send_error(400)
+            return
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        with closing(self.card_db()) as db, db:
+            db.execute("INSERT OR IGNORE INTO cards VALUES (?, ?, ?)", (secrets.token_urlsafe(12), digest, token))
+            code, = db.execute("SELECT id FROM cards WHERE digest=?", (digest,)).fetchone()
+        output = json.dumps({"path": "/c/" + code}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(output)))
+        self.end_headers()
+        self.wfile.write(output)
+
     def do_GET(self):
+        if re.fullmatch(r"/c/[A-Za-z0-9_-]{16}", self.path):
+            with closing(self.card_db()) as db:
+                row = db.execute("SELECT token FROM cards WHERE id=?", (self.path[3:],)).fetchone()
+            if not row:
+                self.send_error(404)
+                return
+            self.send_response(302)
+            self.send_header("Location", "/card.html#" + row[0])
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         if self.path != "/api/ai-status":
             super().do_GET()
             return
@@ -75,10 +119,13 @@ class FittingHandler(SimpleHTTPRequestHandler):
         self.wfile.write(output)
 
     def do_POST(self):
+        if self.path == "/api/cards":
+            self.store_card()
+            return
         if self.path == "/api/notify":
             self.notify_customer()
             return
-        if self.path == "/api/extract":
+        if self.path in ("/api/extract", "/api/card-question"):
             self.extract()
             return
         if self.path != "/api/speech":
@@ -178,7 +225,15 @@ class FittingHandler(SimpleHTTPRequestHandler):
             self.send_error(400)
             return
         try:
-            output = json.dumps(extract_transcript(key, text, garment, today, nvidia_model)).encode()
+            if self.path == "/api/card-question":
+                pieces = body.get("pieces")
+                if not isinstance(pieces, list) or not 1 <= len(pieces) <= 40:
+                    self.send_error(400)
+                    return
+                result = interpret_question(key, nvidia_model, text, pieces)
+            else:
+                result = extract_transcript(key, text, garment, today, nvidia_model)
+            output = json.dumps(result).encode()
         except Exception:
             self.send_error(502, "AI extraction unavailable")
             return
@@ -194,6 +249,13 @@ class FittingHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # Local launches use the same NVIDIA settings as Docker Compose.
+    env_file = ROOT / ".env"
+    if env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8-sig").splitlines():
+            name, separator, value = line.partition("=")
+            if separator and name.strip() in {"NVIDIA_API_KEY", "NVIDIA_MODEL"}:
+                os.environ.setdefault(name.strip(), value.strip().strip(chr(34) + chr(39)))
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8080, type=int)

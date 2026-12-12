@@ -1,3 +1,4 @@
+import { encodeCard } from "./card-link.mjs";
 import { cleanCustomerName, customerNameError, fieldsFor, fittingConfirmation, newFitting, runTurn, updateCustomerName } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
@@ -69,16 +70,33 @@ function persist() {
   }
 }
 
+let speechTurn = 0;
 function say(reply) {
+  const turn = ++speechTurn;
   lastReply = reply;
   showReply(reply);
   if (!state.sound) return;
+  const words = replyText(reply).split(/\s+/u);
+  const chunks = [""];
+  for (const word of words) {
+    if (chunks.at(-1).length + word.length > 400) chunks.push("");
+    chunks[chunks.length - 1] += (chunks.at(-1) ? " " : "") + word;
+  }
   speechEngine?.cancel();
+  cancelPlayback();
+  let index = 0;
+  function next() {
+    if (turn !== speechTurn || !state.sound || index >= chunks.length) return;
+    const text = chunks[index++];
+    speakPart(text, next);
+  }
+  next();
+  function speakPart(text, ended) {
   const audioError = () => {
     byId("reply").textContent = replyText(reply) + " " + t("speechError");
   };
   if (hasOfflineVoice && lang !== "en") {
-    speakOffline(lang, replyText(reply), audioError);
+    speakOffline(lang, text, audioError, ended);
     return;
   }
   cancelPlayback();
@@ -90,7 +108,7 @@ function say(reply) {
       audioError();
       return;
     }
-    const fallback = new SpeechSynthesisUtterance(reply.text);
+    const fallback = new SpeechSynthesisUtterance(text);
     fallback.lang = "en-IN";
     const english = voices.find(voice => /^en-IN$/i.test(voice.lang))
       ?? voices.find(voice => /^en(?:-|_|$)/i.test(voice.lang));
@@ -105,19 +123,22 @@ function say(reply) {
         byId("reply").textContent = replyText(reply) + " " + t("speechError");
       }
     };
+    fallback.onend = ended;
     speechEngine.speak(fallback);
   }
   if (!preferred) {
     speakEnglish();
     return;
   }
-  const utterance = new SpeechSynthesisUtterance(replyText(reply));
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = preferred.lang;
   utterance.voice = preferred;
   utterance.onerror = event => {
       if (event.error !== "canceled" && event.error !== "interrupted") speakEnglish();
   };
+  utterance.onend = ended;
   speechEngine.speak(utterance);
+  }
 }
 
 // marks: { fresh: Set of field ids just changed, next: id, ask: pending question about a field }
@@ -572,8 +593,7 @@ function cardLink(group) {
   const card = [group[0].customer, group.map(j => [j.title || t(j.garment), j.quantity || 1,
     j.unitPrice ?? null, j.dueDate || "", fieldsFor(j.garment).filter(f => Number.isFinite(j.values[f.id]))
       .map(f => [f.label, j.values[f.id]])])];
-  const bytes = new TextEncoder().encode(JSON.stringify(card));
-  url.hash = "v1." + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join("")).replaceAll("+","-").replaceAll("/","_").replace(/=+$/u,"");
+  url.hash = encodeCard(card);
   return url.href;
 }
 function shareMessage(group, ready) {
@@ -581,9 +601,23 @@ function shareMessage(group, ready) {
 }
 
 async function notifyCustomer(group, ready) {
+  if (!ready && group.some(job => !job.dueDate)) return;
   const phone = normalizePhone(phoneFor(group[0]));
   if (!phone) return;
-  const message = shareMessage(group, ready);
+  const full = new URL(cardLink(group));
+  let message = shareMessage(group, ready);
+  const tab = ready ? null : window.open("about:blank", "_blank");
+  if (tab) tab.opener = null;
+  if (full.origin === location.origin) {
+    try {
+      const res = await fetch("/api/cards", {method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({token:full.hash.slice(1)}), signal:AbortSignal.timeout(3000)});
+      if (res.ok) {
+        const {path} = await res.json();
+        if (/^\/c\/[A-Za-z0-9_-]{16}$/.test(path)) message = message.replace(full.href, full.origin + path);
+      }
+    } catch { /* Static and offline installations keep the self-contained card link. */ }
+  }
   const box = byId("customer-message");
   const link = document.createElement("a");
   link.href = whatsappLink(phone, message);
@@ -591,7 +625,7 @@ async function notifyCustomer(group, ready) {
   link.textContent = "Open WhatsApp with " + (ready ? "pickup invoice" : "measurement card and invoice");
   box.replaceChildren(link);
   if (!ready) {
-    window.open(link.href, "_blank", "noopener,noreferrer");
+    if (tab && !tab.closed) tab.location.replace(link.href);
 
     return;
   }
@@ -734,17 +768,20 @@ byId("job-editor").addEventListener("submit", event => {
     dueDate: byId("job-due").value,
     notes: byId("job-notes").value.trim()
   };
+  let created;
   if (editingJob.job) Object.assign(editingJob.job, details);
   else {
     const fitting = state.saved.find(record => record.id === byId("job-fitting").value);
     if (!fitting) return;
-    state.jobs.push(makeJob(fitting, { ...details, unitPrice: defaultPrice(fitting.garment) }));
+    created = makeJob(fitting, { ...details, unitPrice: defaultPrice(fitting.garment) });
+    state.jobs.push(created);
     delete fitting.jobDraft;
     if (state.active?.id === fitting.id) delete state.active.jobDraft;
   }
   closeJobEditor();
   persist();
   renderJobs();
+  if (created && storageAvailable) notifyCustomer([created], false);
   say(localizedReply("jobSaved"));
   showToast(t("jobSaved"));
 });
@@ -779,6 +816,11 @@ byId("job-transcript").addEventListener("keydown", event => {
   if (event.key !== "Enter" || event.isComposing) return;
   event.preventDefault();
   processJobDictation();
+});
+
+byId("speak-here").addEventListener("click", () => {
+  input.scrollIntoView({ block: "center", inline: "nearest" });
+  input.focus({ preventScroll: true });
 });
 
 byId("new").addEventListener("click", () => {
@@ -851,7 +893,7 @@ function persistFitting() {
     selectedSavedId = active.id;
     justSavedId = active.id;
     persist();
-    if (storageAvailable) notifyCustomer([makeJob(active, {title: t(active.garment), unitPrice: defaultPrice(active.garment)})], false);
+    // A saved measurement card can acquire a delivery date through Add stitching job.
     showToast([t("savedToast"), active.customer].filter(Boolean).join(" · "));
   }
   persist();
@@ -964,6 +1006,24 @@ function reviewInput(parent, labelText, value, attributes = {}) {
   return field;
 }
 
+function measurementReadback(pieces) {
+  function summary(language) {
+    const unit = {en: "inches", te: "అంగుళాలు", hi: "इंच"}[language];
+    const seen = new Set();
+    const lines = [];
+    for (const piece of pieces) {
+      const values = fieldsFor(piece.garment).filter(f => Number.isFinite(piece.values[f.id]))
+        .map(f => fieldText(f, language) + " " + piece.values[f.id]);
+      const key = JSON.stringify([piece.garment, values]);
+      if (!values.length || seen.has(key)) continue;
+      seen.add(key);
+      lines.push((piece.title || uiText(piece.garment, language)) + ". " + values.join(", ") + " " + unit + ".");
+    }
+    return lines.join(" ");
+  }
+  return say3(summary("en"), summary("te"), summary("hi"));
+}
+
 function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", existingJob }) {
   const root = byId("order-review-fields");
   root.replaceChildren();
@@ -1061,8 +1121,9 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   }
   if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
   const details = [...gaps, ...unclear].join(". ");
-  if (details) {
-    const reply = say3("Please check the missing or unclear details. " + details, "ఈ వివరాలు చూసుకోండి. " + details, "ये जानकारी जाँचें। " + details);
+  const readback = measurementReadback(pieces);
+  const reply = details ? join3(readback, say3("Please check: " + details, "ఈ వివరాలు చూసుకోండి. " + details, "ये जानकारी जाँचें। " + details)) : readback;
+  if (replyText(reply)) {
     byId("order-review-status").textContent = replyText(reply);
     say(reply);
   }
@@ -1088,6 +1149,16 @@ byId("order-review-form").addEventListener("submit", event => {
     const reply = error || phoneRequired();
     byId("order-review-status").textContent = replyText(reply);
     say(reply);
+    return;
+  }
+  const missingDeadline = editors.find(editor => !editor.dueDate.value);
+  if (missingDeadline) {
+    const item = missingDeadline.title.value || t(missingDeadline.garment);
+    const reply = say3("What is the delivery date for " + item + "?",
+      item + " ఎప్పుడు ఇవ్వాలి? డెలివరీ తేదీ చెప్పండి.", item + " की डिलीवरी किस तारीख को है?");
+    byId("order-review-status").textContent = replyText(reply);
+    say(reply);
+    input.focus();
     return;
   }
   const savedAt = new Date().toISOString();
@@ -1129,7 +1200,7 @@ byId("order-review-form").addEventListener("submit", event => {
   selectedSavedId = state.active.id;
   closeReview();
   if (!existingJob) notifyCustomer(jobs, false);
-  showTurn(say3("Order saved.", "ఆర్డర్ సేవ్ అయింది.", "ऑर्डर सेव हो गया।"));
+  showTurn(join3(say3("Order saved.", "ఆర్డర్ సేవ్ అయింది.", "ऑर्डर सेव हो गया।"), measurementReadback(jobs)));
 });
 
 async function extractTurn(transcript, active, previousActive, current, correction) {
@@ -1190,12 +1261,145 @@ async function extractTurn(transcript, active, previousActive, current, correcti
   input.value = "";
   return true;
 }
+function renameByVoice(text) {
+  const command = text.normalize("NFC").trim().replace(/[.!?।,]+$/u, "").trim();
+  const patterns = [
+    /^(?:please\s+)?(?:change|update|correct)\s+(?:the\s+)?(?:customer(?:['’]s)?\s+)?name\s+to\s+(.+)$/iu,
+    /^(?:चेंज|चेंज्)\s+(?:द\s+)?नेम\s+(?:टू|टु)\s+(.+)$/u,
+    /^చేంజ్\s+(?:ది?\s+)?నేమ్\s+(?:టు|టూ)\s+(.+)$/u,
+    /^(?:नाम\s+(?:बदलकर|बदल\s+कर)\s+)(.+?)\s+(?:कर\s*दो|रखो|रख\s+दो)$/u,
+    /^(?:(?:इसका|इनका|(?:(?:ग्राहक|कस्टमर)\s+का))\s+)?नाम(?:\s+को)?\s+(.+?)\s+(?:(?:बदल|चेंज)\s+)?(?:कर\s*दो|करो|कर\s+दीजिए|रख\s+दो|रखो|बदल\s+दो)$/u,
+    /^(?:(?:customer|grahak)\s+ka\s+)?naam(?:\s+ko)?\s+(.+?)\s+(?:(?:change|badal)\s+)?(?:kar\s*do|karo|rakh\s+do|badal\s+do)$/iu,
+    /^(?:కస్టమర్\s+)?(?:పేరు|పేరును|పేరుని|పేరుని?కి)\s+(.+?)(?:\s*(?:గా|కి|కు|అని))?\s+(?:మార్చు|మార్చండి|మార్చేయి|మార్చేయండి|పెట్టు|పెట్టండి|చేంజ్\s+చెయ్యి|చేంజ్\s+చేయి)$/u,
+    /^(?:customer\s+)?(?:peru|peeru|peruni)\s+(.+?)(?:\s+(?:ga|gaa|ki|ku))?\s+(?:marchu|maarchu|marchandi|marchesi|march(es)?ey|pettu|change\s+chey(?:i|yu)?)$/iu
+  ];
+  // Match verb-first Hindi before the more general name-first construction.
+  const nameMatch = patterns.map(pattern => command.match(pattern)).find(Boolean);
+  if (!nameMatch) return false;
+  const name = cleanCustomerName(nameMatch[1]);
+  const target = orderSource();
+  const error = customerNameError(name, lang);
+  if (error) showTurn(error);
+  else if (orderReview || target) {
+    if (orderReview) {
+      orderReview.customer.value = name;
+    } else {
+      target.customer = name;
+      if (target.pending?.type === "name") target.pending = null;
+      for (const record of [state.active, ...state.saved]) {
+        if (record?.id === target.id) record.customer = name;
+      }
+      for (const job of state.jobs) {
+        if (job.fittingId === target.id) job.customer = name;
+      }
+      persist();
+    }
+    showTurn(say3("Customer name changed to " + name + ".", "కస్టమర్ పేరు " + name + "గా మార్చాను.", "ग्राहक का नाम " + name + " कर दिया।"));
+  } else showTurn(localizedReply("idle"));
+  return true;
+}
+
+function checkOrderByVoice(transcript) {
+  const text = transcript.trim().toLowerCase().replace(/[?!.,।]+$/u, "").trim();
+  const questions = [
+    /^(?:is everything (?:fine|ok(?:ay)?|complete)|(?:am i|im i|are we) missing (?:anything|something)|(?:is )?anything missing|what(?:'s| is) missing)$/u,
+    /^(?:क्या )?(?:सब (?:ठीक|सही|पूरा) है|कुछ (?:बाकी|छूट गया|रह गया|मिसिंग) है|कुछ (?:छूट|रह) गया|क्या बाकी है)$/u,
+    /^(?:kya )?(?:sab (?:theek|thik|sahi) hai|kuch (?:baaki|baki|missing) hai|kuch (?:chhoot|reh) gaya)$/u,
+    /^(?:అన్నీ (?:సరిగ్గా|బాగానే|సరేనా|ఓకేనా)(?: ఉన్నాయా)?|ఏమైనా (?:మిగిలిందా|మిస్సయిందా|మిస్ అయ్యిందా|మిస్ అయిందా|మర్చిపోయానా))$/u,
+    /^(?:anni (?:okay na|ok na|bagunnaya|sarigga unnaya)|emaina (?:miss (?:ayinda|ayyinda)|migilinda))$/u
+  ];
+  if (!questions.some(pattern => pattern.test(text))) return false;
+  const fitting = orderSource();
+  if (!orderReview && !fitting) { showTurn(localizedReply("idle")); return true; }
+  const gaps = [];
+  const name = orderReview ? orderReview.customer.value : fitting.customer;
+  const phone = orderReview ? orderReview.mobile.value : fitting.phone;
+  if (!name.trim()) gaps.push(replyText(say3("customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
+  if (!normalizePhone(phone)) gaps.push(replyText(say3("mobile number", "మొబైల్ నంబర్", "मोबाइल नंबर")));
+  function inspect(garment, values, title, deadline) {
+    const missing = fieldsFor(garment).filter(f => values[f.id] == null || values[f.id] === "").map(f => fieldText(f, lang));
+    if (deadline === "") missing.push(t("jobDue"));
+    if (missing.length) gaps.push((title || t(garment)) + ": " + missing.join(", "));
+  }
+  if (orderReview) {
+    for (const e of orderReview.editors) inspect(e.garment, Object.fromEntries(Object.entries(e.values).map(([k,v]) => [k,v.value])), e.title.value, e.dueDate.value);
+  } else inspect(fitting.garment || "blouse", fitting.values, "", fitting.jobDraft?.dueDate);
+  const details = gaps.join(". ");
+  showTurn(details ? say3("Still needed: " + details, "ఇంకా కావాలి: " + details, "अभी बाकी है: " + details)
+    : orderReview ? say3("All required order details are filled in.", "ఆర్డర్ వివరాలన్నీ ఉన్నాయి.", "ऑर्डर की सभी ज़रूरी जानकारी दर्ज है।")
+    : say3("The fitting details are complete.", "ఫిట్టింగ్ వివరాలన్నీ ఉన్నాయి.", "फिटिंग की सभी ज़रूरी जानकारी दर्ज है।"));
+  return true;
+}
+
+function isCardQuestion(text) {
+  return /[?？]|\b(?:how much|how many|when|what(?:’s|'s)?|which|tell me|remind me|is it|did we|kitn[aie]|kab|kya|entha|enta|eppudu|eppatiki)\b|कितन|कब|क्या|बताओ|बताइए|ఎంత|ఎప్పుడు|ఎప్పటి|ఏంటి|ఏమిటి|చెప్పు|చెప్పండి/iu.test(text);
+}
+
+async function answerCardQuestion(question) {
+  const active = orderSource();
+  let pieces = [];
+  if (orderReview) {
+    pieces = orderReview.editors.map(e => ({
+      title: e.title.value, garment: e.garment, dueDate: e.dueDate.value,
+      quantity: orderReview.existingJob?.quantity || 1, price: e.price.value,
+      values: Object.fromEntries(Object.entries(e.values).map(([k,v]) => [k, v.value]))
+    }));
+  } else if (active) {
+    const job = state.jobs.find(j => j.fittingId === active.id);
+    const group = job?.orderId ? state.jobs.filter(j => j.orderId === job.orderId) : job ? [job] : [active];
+    pieces = group.map(j => ({...j, price: j.unitPrice, dueDate: j.dueDate || j.jobDraft?.dueDate}));
+  }
+  const fallback = say3("Please ask which piece, price, delivery date or measurement you want to check.", "ఏ దుస్తుల ధర, డెలివరీ తేదీ లేదా కొలత కావాలో అడగండి.", "किस कपड़े का दाम, डिलीवरी तारीख या नाप जानना है?");
+  if (!pieces.length) return showTurn(localizedReply("idle"));
+  input.disabled = true;
+  try {
+    const response = await fetch("/api/card-question", {method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({transcript:question, garment:pieces[0].garment || "blouse", today:localDate(),
+        pieces:pieces.map(p => ({title:p.title, garment:p.garment}))}), signal:AbortSignal.timeout(22000)});
+    if (!response.ok) throw Error();
+    const {topic, indices, field} = await response.json();
+    if (!Array.isArray(indices) || !indices.length || !indices.every(i => Number.isInteger(i) && pieces[i])) throw Error();
+    const selected = [...new Set(indices)].map(i => pieces[i]);
+    const missing = replyText(say3("not recorded", "నమోదు కాలేదు", "दर्ज नहीं है"));
+    const money = n => "₹" + Number(n.toFixed(2));
+    const priced = p => p.price != null && p.price !== "" && Number.isFinite(Number(p.price));
+    let answer;
+    if (topic === "total") {
+      const amount = selected.every(priced) ? money(selected.reduce((n,p) => n + Number(p.price) * (p.quantity || 1), 0)) : missing;
+      answer = replyText(say3("Total: ", "మొత్తం: ", "कुल: ")) + amount;
+    } else {
+      answer = selected.map(p => {
+        let detail;
+        if (topic === "price") detail = priced(p) ? money(Number(p.price)) : missing;
+        else if (topic === "deadline") detail = p.dueDate || missing;
+        else if (topic === "measurement") {
+          const fields = fieldsFor(p.garment).filter(f => field == null || f.id === field);
+          if (!fields.length) throw Error();
+          detail = fields.map(f => fieldText(f, lang) + ": " + (p.values[f.id] == null || p.values[f.id] === "" ? missing : shown(Number(p.values[f.id])) + " " + unitLabel())).join(", ");
+        } else throw Error();
+        return (p.title || t(p.garment)) + ": " + detail;
+      }).join(". ");
+    }
+    showTurn(say3(answer, answer, answer));
+  } catch { showTurn(fallback); }
+  finally { input.disabled = false; input.focus(); }
+}
+
 async function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim() || input.disabled) return;
   const saveEnding = /(?:^|[\s,.!?।])(?:(?:(?:इसे|इसको|ऑर्डर|नाप|ise|isko|order|naap)\s+)?(?:सेव|save)\s+(?:कर\s*(?:दो|दीजिए|दें)|करो|करें|kar\s*(?:do|dijiye|dein)|karo|karen)|save(?: (?:it|(?:the |this )?(?:order|fitting|measurements)|chey(?:i|u|yu)?|karo))?|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి| చెయ్యు| చేయు)?)\s*[.!?।]*\s*$/iu.exec(transcript);
   const beforeSave = saveEnding ? transcript.slice(0, saveEnding.index).trim() : transcript;
   const shouldSave = Boolean(saveEnding) && !/(?:don['’]?t|do not|never|should I|can I|मत|नहीं|mat|nahi|nahin)\s*$/iu.test(beforeSave);
+  if (checkOrderByVoice(transcript)) return;
+  if (renameByVoice(beforeSave.replace(/[,;]\s*$/u, ""))) {
+    if (shouldSave && orderReview) byId("order-review-form").requestSubmit();
+    return;
+  }
+  if (isCardQuestion(transcript)) {
+    await answerCardQuestion(transcript);
+    return;
+  }
   if (orderReview) {
     if (saveEnding && !transcript.slice(0, saveEnding.index).trim()) {
       input.value = "";
@@ -1218,7 +1422,7 @@ async function submitTurn(transcript) {
         .map(([id, field]) => [id, Number(field.value)]))
     }));
     const draft = { name: current.customer.value, phone: current.mobile.value, pieces };
-    input.disabled = byId("process").disabled = true;
+    input.disabled = true;
     try {
       const active = state.active;
       const updated = await extractTurn("Current order: " + JSON.stringify(draft) +
@@ -1229,12 +1433,12 @@ async function submitTurn(transcript) {
     } catch {
       byId("order-review-status").textContent = "Could not apply the correction. Retry or edit the card.";
     } finally {
-      input.disabled = byId("process").disabled = false;
+      input.disabled = false;
       input.focus();
     }
     return;
   }
-  const heard = readPhone(transcript);
+  const heard = readPhone(shouldSave && beforeSave ? beforeSave : transcript);
   {
     let usedFallback = false;
     const active = state.active;
@@ -1242,7 +1446,7 @@ async function submitTurn(transcript) {
       fittingLookup(transcript) || parseOrderCommand(transcript) || isFittingReuseCommand(transcript);
     if (aiEnabled &&
         !["replace", "save"].includes(active?.pending?.type) && !pendingReuse && !localCommand) {
-      input.disabled = byId("process").disabled = true;
+      input.disabled = true;
       byId("reply").textContent = "Reading the transcript with AI…";
       try {
         const draft = !active || active.savedAt ? newFitting(state.garment ?? active?.garment) : active;
@@ -1255,13 +1459,15 @@ async function submitTurn(transcript) {
         if (state.active !== active) return;
         usedFallback = true;
       } finally {
-        input.disabled = byId("process").disabled = false;
+        input.disabled = false;
         if (!byId("job-dialog").open) input.focus();
       }
     }
     if (heard) {
-      const first = heard.rest ? replyFor(heard.rest).reply : null;
-      showTurn(join3(first, phoneTurn(heard)));
+      const phoneReply = phoneTurn(heard);
+      const rest = heard.rest + (shouldSave ? " అయిపోయింది" : "");
+      const fittingReply = rest.trim() ? replyFor(rest.trim()).reply : null;
+      showTurn(join3(phoneReply, fittingReply));
       return;
     }
     const { reply, browse } = replyFor(transcript);
@@ -1414,3 +1620,4 @@ for (const garment of ["shirt","pants","blouse"]) {
 }
 render();
 showReply(lastReply);
+if (document.activeElement === document.body) input.focus({ preventScroll: true });

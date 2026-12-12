@@ -1,4 +1,8 @@
 const copy = {
+  guideStart: ["Tap Speak here and start Wispr Flow.", "ఇక్కడ మాట్లాడండి నొక్కి Wispr Flow ప్రారంభించండి.", "यहाँ बोलें दबाएँ और Wispr Flow शुरू करें।"],
+  guideSpeak: ["Say the name, phone, garment, measurements and delivery date.", "పేరు, ఫోన్ నంబర్, దుస్తులు, కొలతలు, డెలివరీ తేదీ చెప్పండి.", "नाम, फ़ोन नंबर, कपड़ा, नाप और डिलीवरी की तारीख बोलें।"],
+  guideSave: ["Stop Flow and check the card. Dictate “Save it” to finish.", "Flow ఆపి కార్డు చూసుకోండి. చివరగా “సేవ్ చెయ్యు” అనండి.", "Flow रोककर कार्ड जाँचें। फिर “सेव कर दो” बोलें।"],
+  "speakHere": ["Speak here", "ఇక్కడ మాట్లాడండి", "यहाँ बोलें"],
   "orderHelp": [
     "More pieces or people: say “Three shirts, same measurements”, “Now pants” (waist carries over), or “Next customer, Priya”. Say “Phone 98480 12345” to save the customer's number for WhatsApp.",
     "ఎక్కువ దుస్తులు లేదా వ్యక్తులు: “మూడు షర్టులు, ఒకే కొలతలు”, “ఇప్పుడు ప్యాంటు” (నడుము కొలత వస్తుంది), లేదా “తర్వాతి కస్టమర్ ప్రియ” అని చెప్పండి. వాట్సాప్ కోసం “ఫోన్ నంబర్ 98480 12345” అనండి.",
@@ -130,9 +134,9 @@ const copy = {
     "इस बॉक्स को चुनकर Wispr Flow शुरू करें। बोला हुआ पाठ अपने आप दर्ज होगा।"
   ],
   "dictation": [
-    "Dictation",
-    "మీరు చెప్పిన మాటలు",
-    "बोला हुआ पाठ"
+    "Speak here with Wispr Flow",
+    "Wispr Flowతో ఇక్కడ మాట్లాడండి",
+    "Wispr Flow से यहाँ बोलें"
   ],
   "process": [
     "Process dictation",

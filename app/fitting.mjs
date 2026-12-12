@@ -367,7 +367,7 @@ function continueQueue(fitting, next, reply) {
   return combine(reply, fitting.pending);
 }
 
-const namePrefix = /^(?:(?:కస్టమర్|customer(?:['’]s)?|my friend(?:['’]s)?|kastamar|ग्राहक|कस्टमर|grahak)(?:\s+(?:का|ka))?\s+)?(?:పేరు|name|peru|peeru|नाम|naam)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే)\s+)?/iu;
+const namePrefix = /^(?:(?:కస్టమర్|customer(?:['’]s)?|my friend(?:['’]s)?|kastamar|ग्राहक|कस्टमर|grahak)(?:\s+(?:का|ka))?\s+)?(?:పేరు|name|peru|peeru|नाम|naam)(?:\s*[:：,]\s*|\s+)(?:(?:is|అంటే|వచ్చేసి|ఒచ్చేసి|ochesi|vachesi)\s+)?/iu;
 const markerPattern = "కొలత రాయండి|కొలత రాయి|note karo|kolata rayi|note this|नोट करो";
 
 function readCustomer(transcript, aliases) {
@@ -428,6 +428,19 @@ export function runTurn(fitting, transcript, language) {
   const command = words.join(" ");
   const pending = fitting.pending;
   const wantsSave = finish.has(command) || saveConfirmation.test(command);
+  // A tailor may introduce the customer after calling out the first few sizes.
+  const laterName = /[\s,.;]+(?=(?:(?:కస్టమర్|customer|kastamar)\s+)?(?:పేరు|peru|peeru)\s+)/iu.exec(transcript);
+  if (laterName && !namePrefix.test(transcript.trim())) {
+    const tail = readCustomer(transcript.slice(laterName.index).replace(/^[\s,.;]+/u, ""), aliases);
+    if (tail) {
+      const error = customerNameError(tail.name, language);
+      if (error) return error;
+      fitting.customer = tail.name;
+      if (pending?.type === "name") fitting.pending = null;
+      return runTurn(fitting, [transcript.slice(0, laterName.index), tail.rest,
+        finishAfterMeasurements ? "అయిపోయింది" : ""].filter(Boolean).join(" "), language);
+    }
+  }
   const named = readCustomer(transcript.trim(), aliases);
   if (named || (pending?.type === "name" && !wantsSave)) {
     let name = cleanCustomerName(named?.name ?? transcript).replace(/[.!?।]+$/u, "")

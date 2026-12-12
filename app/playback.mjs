@@ -15,7 +15,7 @@ export function cancelPlayback() {
   current = undefined;
 }
 
-export async function speakOffline(language, text, onError) {
+export async function speakOffline(language, text, onError, onEnd) {
   cancelPlayback();
   if (!context) {
     onError();
@@ -38,8 +38,10 @@ export async function speakOffline(language, text, onError) {
     source.buffer = buffer;
     source.connect(context.destination);
     source.onended = () => {
-      if (current === source) current = undefined;
       source.disconnect();
+      if (current !== source) return;
+      current = undefined;
+      onEnd?.();
     };
     source.start();
     current = source;

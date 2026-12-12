@@ -1,0 +1,30 @@
+
+* {box-sizing:border-box}
+body {margin:0;background:#f4f3eb;color:#253b30;font:1rem/1.5 system-ui,sans-serif}
+main {max-width:51rem;margin:auto;padding:1.3rem clamp(.85rem,4vw,2rem) 3rem}
+header,.section-head,.unit-switch {display:flex;align-items:center;gap:.65rem}
+header {padding:.35rem 0 1.15rem;font:600 1.35rem Georgia,serif}
+header img {border-radius:8px}
+section {background:#fffef9;border:1px solid #cfdbcb;border-radius:18px;overflow:hidden;margin-bottom:1.2rem}
+.hero {background:#263e31;color:#fffdf4;padding:1.55rem 1.6rem;border-bottom:5px solid #c9bc82}
+.hero p,.hero h1,h2,h3,p {margin:0}
+.hero p {font-size:.85rem;color:#e1e6d4;letter-spacing:.03em}
+h1,h2,h3 {font-family:Fraunces,Georgia,serif;font-weight:400;line-height:1.2;overflow-wrap:anywhere}
+h1 {font-size:clamp(2rem,5vw,3rem);margin-top:.25rem!important}
+.content,.invoice {padding:clamp(1rem,4vw,1.6rem)}
+.section-head {justify-content:space-between;flex-wrap:wrap}
+.unit-switch {gap:2px;background:#e9eee4;padding:3px;border-radius:8px}
+button {font:inherit;cursor:pointer;color:inherit}
+.unit-switch button {font-size:.9rem;padding:.32rem .7rem;border:0;background:transparent;border-radius:6px}
+.unit-switch [aria-pressed=true],.print {background:#284633;color:white}
+.measure-group {margin-top:1.15rem}
+dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:.7rem 0}
+dl div {background:#edf1e9;border-radius:8px;padding:.65rem .8rem}
+dt,.hint,.due {font-size:.85rem;color:#4e6053}
+dd {font-weight:650;font-size:1.25rem;margin:.12rem 0 0;font-variant-numeric:tabular-nums}
+.hint {margin-top:1.25rem;border-top:1px solid #dbe2d7;padding-top:.8rem}
+.bill-line,.total {display:flex;justify-content:space-between;gap:1rem;padding:1rem 0;border-bottom:1px solid #dbe2d7}
+.bill-line div {min-width:0;overflow-wrap:anywhere}
+.total {font-weight:700;border:0;font-size:1.15rem}
+.print {border:0;border-radius:8px;padding:.6rem .9rem}
+@media print {body,section {background:white}main {max-width:none;padding:0}.measurement-sheet,.print {display:none}.invoice {border:0;padding:0}.bill-line,.total {break-inside:avoid}header {border-bottom:1px solid #aaa;margin-bottom:1rem}}

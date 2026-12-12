@@ -72,16 +72,18 @@
 <h1 data-copy="title">Blouse fitting</h1>
 <p class="lede" data-copy="intro">Speak the measurements as you take them.</p>
 </div>
+<div class="name-actions">
 <button type="button" id="new" class="primary big" data-copy="new">New fitting</button>
+<button type="button" id="speak-here" class="big" aria-controls="transcript" data-copy="speakHere">Speak here</button>
+</div>
 </section>
 <details class="panel guide" open>
 <summary data-copy="guide">How to use</summary>
 <ol class="guide-steps">
-<li><strong data-copy="stepName"></strong><p data-copy="nameHelp"></p></li>
-<li><strong data-copy="stepValues"></strong><p data-copy="sample"></p><p data-copy="stopHelp"></p></li>
-<li><strong data-copy="stepSave"></strong><p data-copy="saveHelp"></p></li>
+<li data-copy="guideStart"></li>
+<li data-copy="guideSpeak"></li>
+<li data-copy="guideSave"></li>
 </ol>
-<p class="guide-note" data-copy="guideNote"></p>
 </details>
 <div class="workspace">
 <section class="panel voice" aria-labelledby="voice-title">
@@ -89,9 +91,8 @@
 <p class="muted" data-copy="voiceHelp">Start Wispr Flow with this field focused. Your dictation is processed automatically.</p>
 <div class="dock" id="dock">
 <form id="form">
-<label for="transcript"><span class="live-dot" aria-hidden="true"></span><span data-copy="dictation">Dictation</span><kbd class="hint" aria-hidden="true">/</kbd></label>
+<label for="transcript"><span class="dictation-arrow" aria-hidden="true">↓</span><span data-copy="dictation">Speak here with Wispr Flow</span><kbd class="hint" aria-hidden="true">/</kbd></label>
 <input id="transcript" type="text" autocomplete="off" placeholder="">
-<button id="process" data-copy="process" class="primary">Process dictation</button>
 </form>
 <p id="ai-notice" class="muted" hidden>AI dictation sends this transcript to NVIDIA.</p>
 <div id="customer-message" role="status"></div>

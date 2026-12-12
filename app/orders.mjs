@@ -111,7 +111,7 @@ export const garmentNames = {
 // ---------- customer phone number ----------
 // "Phone 98480 12345", "mobile number 9848012345", "ఫోన్ నంబర్ ...", "फ़ोन नंबर ...".
 // The phone part can follow other speech: "Customer name Ravi, phone 98480 12345".
-const phoneCue = /(?:^|[\s,.;।])((?:phone|mobile|contact|cell|whatsapp|ఫోన్|ఫోను|మొబైల్|వాట్సాప్|फ़ोन|फोन|मोबाइल|व्हाट्सएप)(?:\s*(?:number|no|నంబర్|నెంబర్|నంబరు|नंबर|नम्बर))?(?:\s*(?:is|ka|का|:))?\s*)([+\d०-९౦-౯][\d०-९౦-౯\s\-–]{0,20}[\d०-९౦-౯])[.!?।]?\s*$/iu;
+const phoneCue = /(?:^|[\s,.;।])((?:phone|mobile|contact|cell|whatsapp|ఫోన్|ఫోను|మొబైల్|వాట్సాప్|फ़ोन|फोन|मोबाइल|व्हाट्सएप)(?:\s*(?:number|no|నంబర్|నెంబర్|నంబరు|नंबर|नम्बर))?(?:\s+(?:is|ka|का|(?:v?[ou]?ch+h?e[sy]i|vach+h?e[sy]i)|వచ్చేసి|వచ్చేసీ|ఒచ్చేసి|ఓచ్చేసి))?[\s,:–-]*)([+\d०-९౦-౯][\d०-९౦-౯\s\-–]{0,20}[\d०-९౦-౯])(?=$|[\s,.;!?।])/iu;
 
 export function normalizePhone(text) {
   let digits = String(text ?? "")
@@ -133,7 +133,7 @@ export function readPhone(transcript) {
   return {
     phone: normalizePhone(match[2]),
     raw: match[2].trim(),
-    rest: text.slice(0, match.index).replace(/[\s,;:]+$/u, "").trim()
+    rest: [text.slice(0, match.index), text.slice(match.index + match[0].length)].map(part => part.replace(/^[\s,.;:!?।]+|[\s,.;:!?।]+$/gu, "")).filter(Boolean).join(", ")
   };
 }
 
