@@ -567,79 +567,23 @@ function phoneRequired() {
   return say3("Say the customer's 10-digit mobile number before saving.", "సేవ్ చేయడానికి కస్టమర్ మొబైల్ నంబర్ చెప్పండి.", "सेव करने के लिए ग्राहक का मोबाइल नंबर बोलें।");
 }
 const defaultPrice = garment => state.rates?.[garment] ?? ({ shirt: 400, pants: 300, blouse: 350 }[garment]);
-function customerMessage(group, ready) {
-  const lines = [group[0].customer + (ready ? " — ready for pickup" : " — measurement card and stitching invoice")];
-  let total = 0;
-  for (const job of group) {
-    const qty = job.quantity || 1;
-    const price = job.unitPrice;
-    lines.push((job.title || t(job.garment)) + " × " + qty + (price == null ? " · price pending" : " @ ₹" + price + " = ₹" + (qty * price).toFixed(2)));
-    total += (price || 0) * qty;
-    if (job.dueDate) lines.push("Due " + job.dueDate);
-    if (!ready) {
-      lines.push(fieldsFor(job.garment).filter(f => Number.isFinite(job.values[f.id])).map(f => f.label + " " + job.values[f.id] + " in").join(", "));
-      const field = job.garment === "pants" ? "waist" : "bust";
-      if (job.values[field]) lines.push("Online shopping: compare " + (field === "waist" ? "waist" : "chest/bust") + " " + job.values[field] + " in with the brand’s body-size chart. Letter sizes vary.");
-    }
-  }
-  if (group.every(j => j.unitPrice != null)) lines.push("Total ₹" + total.toFixed(2));
-  return lines.join("\n");
+function cardLink(group) {
+  const url = new URL("card.html", localStorage.getItem("public-card-base") || document.baseURI);
+  const card = [group[0].customer, group.map(j => [j.title || t(j.garment), j.quantity || 1,
+    j.unitPrice ?? null, j.dueDate || "", fieldsFor(j.garment).filter(f => Number.isFinite(j.values[f.id]))
+      .map(f => [f.label, j.values[f.id]])])];
+  const bytes = new TextEncoder().encode(JSON.stringify(card));
+  url.hash = "v1." + btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join("")).replaceAll("+","-").replaceAll("/","_").replace(/=+$/u,"");
+  return url.href;
 }
-async function addCardImage(box, message) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 880;
-  const ctx = canvas.getContext("2d");
-  const lines = [];
-  ctx.font = "24px sans-serif";
-  for (const paragraph of message.split("\n")) {
-    let line = "";
-    for (const word of paragraph.split(/\s+/u)) {
-      const next = line ? line + " " + word : word;
-      if (line && ctx.measureText(next).width > 792) { lines.push(line); line = word; }
-      else line = next;
-    }
-    lines.push(line);
-  }
-  canvas.height = 120 + lines.length * 38;
-  ctx.fillStyle = "#f6f7ec";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#2f3f2d";
-  ctx.font = "bold 34px serif";
-  ctx.fillText("Bolkar Fit", 44, 54);
-  ctx.font = "24px sans-serif";
-  lines.forEach((line, i) => ctx.fillText(line, 44, 108 + i * 38, 792));
-  const original = box.firstChild;
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-  if (!blob || box.firstChild !== original) return;
-  const file = new File([blob], "bolkar-fit-invoice.png", {type: "image/png"});
-  const download = document.createElement("button");
-  download.type = "button";
-  download.textContent = "Download card image";
-  download.onclick = () => {
-    const url = URL.createObjectURL(file);
-    const anchor = document.createElement("a");
-    anchor.download = file.name;
-    anchor.href = url;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  };
-  box.append(" ", download);
-  if (navigator.canShare?.({files: [file]})) {
-    const share = document.createElement("button");
-    share.type = "button";
-    share.textContent = "Share card image";
-    share.onclick = async () => {
-      try { await navigator.share({files: [file]}); }
-      catch (error) { if (error.name !== "AbortError") showToast("Use Download card image to attach it in WhatsApp."); }
-    };
-    box.append(" ", share);
-  }
+function shareMessage(group, ready) {
+  return (ready ? "Your stitching is ready. " : "") + "View your measurements and invoice: " + cardLink(group);
 }
 
 async function notifyCustomer(group, ready) {
   const phone = normalizePhone(phoneFor(group[0]));
   if (!phone) return;
-  const message = customerMessage(group, ready);
+  const message = shareMessage(group, ready);
   const box = byId("customer-message");
   const link = document.createElement("a");
   link.href = whatsappLink(phone, message);
@@ -648,7 +592,7 @@ async function notifyCustomer(group, ready) {
   box.replaceChildren(link);
   if (!ready) {
     window.open(link.href, "_blank", "noopener,noreferrer");
-    await addCardImage(box, message);
+
     return;
   }
   try {
@@ -760,7 +704,7 @@ function renderJobs() {
       const call = document.createElement("a");
       call.href = "tel:+91" + phone; call.textContent = t("callCustomer"); call.className = "call-link";
       const share = document.createElement("a");
-      share.href = whatsappLink(phone, customerMessage(group, done));
+      share.href = whatsappLink(phone, shareMessage(group, done));
       share.textContent = t("sendWhatsapp"); share.target = "_blank"; share.rel = "noopener"; share.className = "wa-send";
       container.append(call, share);
     }
@@ -1448,6 +1392,18 @@ guide.addEventListener("toggle", () => {
 });
 
 lastReply = state.active?.pending?.reply;
+const publicSite = byId("public-card-base");
+publicSite.value = localStorage.getItem("public-card-base") || "";
+publicSite.onchange = () => {
+  const value = publicSite.value.trim();
+  if (!value) { localStorage.removeItem("public-card-base"); return; }
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") throw Error();
+    localStorage.setItem("public-card-base", url.href);
+    publicSite.setCustomValidity("");
+  } catch { publicSite.setCustomValidity("Enter the HTTPS address of your deployed Bolkar Fit site."); publicSite.reportValidity(); }
+};
 for (const garment of ["shirt","pants","blouse"]) {
   const field = reviewInput(byId("price-settings"), t(garment) + " (₹)", defaultPrice(garment), {type:"number", min:"0", max:"1000000", step:"0.01", required:true});
   field.onchange = () => {
