@@ -172,3 +172,11 @@ Keep the terminal open and visit [http://127.0.0.1:8080](http://127.0.0.1:8080/)
 | Dictation does not update the card | Focus **Dictation**, match the language in Flow, and stop dictation so Flow inserts its text. To isolate the parser during troubleshooting, paste the exact transcript. |
 | Saved fitting cannot be found | Check the exact customer name and use the same browser and URL where it was saved. |
 | Reply is silent | Turn sound on and tap **Hear reply**. Browsers may require a tap before playing audio. The written prompt is also shown. |
+
+### Pricing and WhatsApp
+
+Set shop defaults under Stitching jobs → Shop stitching rates. Each piece also has an editable rupee price. Dictate a price per piece to override the default for that order. New saves require an Indian mobile number. The invoice uses quantity × unit price. The measurement card gives numeric shopping references in inches to compare with a retailer’s body-size chart.
+
+Pieces in one order with the same customer number and deadline share a completion button. Separate deadlines have separate pickup invoices. Older jobs without an order identifier stay independent.
+
+The Docker backend supports automatic WhatsApp messages when configured. In the ignored .env file set WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_GRAPH_VERSION (your supported Graph version), WHATSAPP_TEMPLATE (approved utility template with one positional body text parameter), WHATSAPP_LANGUAGE (template language code), and SHOP_MESSAGING_PASSWORD (a private shop password). Restart Docker and enter the shop password on the first send in each browser session. Use a customer number authorized for WhatsApp updates. A provider acknowledgement means accepted for delivery. Without configuration, or if sending fails, use the WhatsApp link to send manually. Long invoices exceeding the template limit also have a manual link.

@@ -21,7 +21,7 @@ def extract_transcript(key, transcript, garment, today, nvidia_model=DEFAULT_NVI
         "Name and phone are strings or null. Extract an explicitly spoken Indian mobile number anywhere, "
         "even if spoken in words. Do not use dates or measurements as phone numbers. "
         "Each piece has garment (blouse, shirt or pants), title, dueDate, notes, "
-        "and measurements (object of numeric inches using allowed field IDs for that garment). "
+        "unitPrice (explicit stitching price per individual piece in rupees, null if unspecified), and measurements (object of numeric inches using allowed field IDs for that garment). "
         "For a name-only turn return an empty pieces array. Use the selected garment when the text does not specify one. "
         "A possessive phrase ending in ka/ke/ki measurement, measurements, or naap identifies a customer even without numbers. "
         "A customer name can open an order heading before a garment or its color. "

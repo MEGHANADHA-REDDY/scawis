@@ -1,3 +1,6 @@
+import hmac
+import re
+from urllib.request import Request, urlopen
 import argparse
 import io
 import json
@@ -17,6 +20,13 @@ MODELS = {"te": "te_IN-maya-medium", "hi": "hi_IN-pratham-medium"}
 mimetypes.add_type("application/javascript", ".mjs")
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
+
+
+def messaging_configured():
+    return all(os.getenv(name, "").strip() for name in (
+        "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE",
+        "WHATSAPP_GRAPH_VERSION", "SHOP_MESSAGING_PASSWORD"
+    ))
 
 
 class FittingServer(ThreadingHTTPServer):
@@ -54,7 +64,7 @@ class FittingHandler(SimpleHTTPRequestHandler):
         if self.path != "/api/ai-status":
             super().do_GET()
             return
-        output = json.dumps({"enabled": bool(os.getenv("NVIDIA_API_KEY", "").strip())}).encode()
+        output = json.dumps({"whatsapp": messaging_configured(), "enabled": bool(os.getenv("NVIDIA_API_KEY", "").strip())}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
@@ -63,6 +73,9 @@ class FittingHandler(SimpleHTTPRequestHandler):
         self.wfile.write(output)
 
     def do_POST(self):
+        if self.path == "/api/notify":
+            self.notify_customer()
+            return
         if self.path == "/api/extract":
             self.extract()
             return
@@ -99,6 +112,43 @@ class FittingHandler(SimpleHTTPRequestHandler):
             self.wfile.write(audio)
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def notify_customer(self):
+        if not messaging_configured():
+            self.send_error(503)
+            return
+        token = "Bearer " + os.environ["SHOP_MESSAGING_PASSWORD"]
+        if not hmac.compare_digest(self.headers.get("Authorization", "").encode(), token.encode()):
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 24000:
+                raise ValueError
+            body = json.loads(self.rfile.read(size))
+            phone = body["phone"]
+            message = " ".join(body["message"].split())
+            if not re.fullmatch(r"[6-9][0-9]{9}", phone) or not 0 < len(message) <= 1000:
+                raise ValueError
+        except (AttributeError, TypeError, ValueError, KeyError):
+            self.send_error(400)
+            return
+        payload = {"messaging_product": "whatsapp", "to": "91" + phone, "type": "template",
+                   "template": {"name": os.environ["WHATSAPP_TEMPLATE"],
+                                "language": {"code": os.getenv("WHATSAPP_LANGUAGE") or "en_US"},
+                                "components": [{"type": "body", "parameters": [{"type": "text", "text": message}]}]}}
+        url = "https://graph.facebook.com/{}/{}/messages".format(os.environ["WHATSAPP_GRAPH_VERSION"], os.environ["WHATSAPP_PHONE_ID"])
+        request = Request(url, data=json.dumps(payload).encode(), headers={
+            "Authorization": "Bearer " + os.environ["WHATSAPP_ACCESS_TOKEN"], "Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=12) as response:
+                if not json.load(response).get("messages"):
+                    raise ValueError
+        except (OSError, ValueError):
+            self.send_error(502)
+            return
+        self.send_response(204)
+        self.end_headers()
 
     def extract(self):
         key = os.getenv("NVIDIA_API_KEY", "").strip()

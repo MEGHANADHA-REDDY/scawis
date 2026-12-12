@@ -290,6 +290,7 @@ function requestNext(fitting) {
     fitting.pending = { type: "name" };
     return note("Say the customer's name before saving.", "సేవ్ చేయడానికి కస్టమర్ పేరు చెప్పండి.", "सेव करने से पहले ग्राहक का नाम बोलें।");
   }
+  if (!/^[6-9]\d{9}$/.test(fitting.phone || "")) return note("Say the customer's mobile number before saving.", "సేవ్ చేయడానికి మొబైల్ నంబర్ చెప్పండి.", "सेव करने के लिए मोबाइल नंबर बोलें।");
   fitting.savedAt = new Date().toISOString();
   fitting.pending = null;
   return note("Fitting saved.", "కొలతలు సేవ్ అయ్యాయి.", "नाप सेव हो गए।");
