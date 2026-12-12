@@ -983,6 +983,13 @@ function scheduleAutoSubmit(event) {
 input.addEventListener("input", scheduleAutoSubmit);
 input.addEventListener("compositionend", scheduleAutoSubmit);
 
+const aiToggle = byId("ai-enabled");
+aiToggle.checked = state.aiEnabled === true;
+aiToggle.addEventListener("change", () => {
+  state.aiEnabled = aiToggle.checked;
+  persist();
+});
+
 byId("save").addEventListener("click", () => {
   submitTurn("save");
 });

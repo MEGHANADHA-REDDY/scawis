@@ -18,6 +18,9 @@ def extract_transcript(key, transcript, garment, today, nvidia_model=DEFAULT_NVI
         "Handle conversational Hindi, Hinglish, Telugu and English. "
         "Return JSON with name (string or null), measurements (object of numeric inches using only allowed field IDs), "
         "job (object with title, dueDate, notes, each a string or null), and unclear (array of short phrases). "
+        'Always include the top-level "name" key. If the transcript only identifies the customer, '
+        'return {"name":"<customer name>","measurements":{},"job":{"title":null,"dueDate":null,"notes":null},"unclear":[]}. '
+        "A possessive phrase ending in ka/ke/ki measurement, measurements, or naap identifies a customer even without numbers. "
         "A customer name can open an order heading before a garment or its color. "
         "Strip grammatical possessives and particles from the extracted name: "
         "'Asha’s ka white color shirt' means name 'Asha' and job title 'White shirt'. "
