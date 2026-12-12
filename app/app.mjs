@@ -453,7 +453,12 @@ function requestReuse(record) {
 }
 
 function render() {
-  const active = state.active;
+  const piece = orderReview?.editors[orderReview.selected];
+  const active = piece ? {
+    garment: piece.garment, customer: orderReview.customer.value, phone: orderReview.mobile.value,
+    quantity: orderReview.editors.filter(editor => editor.garment === piece.garment).length * (orderReview.existingJob?.quantity || 1),
+    values: Object.fromEntries(Object.entries(piece.values).filter(([, field]) => field.value !== "").map(([id, field]) => [id, Number(field.value)]))
+  } : state.active;
   const garment = active?.garment ?? state.garment ?? "blouse";
   const isBlouse = garment === "blouse";
   const fields = fieldsFor(garment);
@@ -830,7 +835,7 @@ function openNameEditor(record) {
   nameInput.select();
 }
 
-byId("edit-name").addEventListener("click", () => openNameEditor(state.active));
+byId("edit-name").addEventListener("click", () => orderReview ? orderReview.customer.focus() : openNameEditor(state.active));
 byId("cancel-name").addEventListener("click", () => {
   editingName = undefined;
   render();
@@ -928,17 +933,6 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   byId("order-review-transcript").textContent = transcript;
   const customer = reviewInput(root, "Customer name", name, { required: true, maxLength: 60 });
   const mobile = reviewInput(root, "Mobile number (optional)", phone, { type: "tel", maxLength: 32 });
-  const drawing = byId("diagram").cloneNode(true);
-  drawing.removeAttribute("id");
-  drawing.classList.add("review-diagram");
-  drawing.querySelectorAll("svg").forEach(svg => {
-    svg.toggleAttribute("hidden", svg.dataset.garment !== pieces[0]?.garment);
-  });
-  root.prepend(drawing);
-  const count = document.createElement("p");
-  const totals = new Map();
-  for (const piece of pieces) totals.set(piece.garment, (totals.get(piece.garment) || 0) + (existingJob?.quantity || 1));
-  count.textContent = Array.from(totals, ([type, quantity]) => t(type) + " × " + quantity).join(" · ");
   const shared = new Map();
   const gaps = [];
   const editors = pieces.map(piece => {
@@ -954,7 +948,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, values: shared.get(key) };
     const grid = document.createElement("div");
     grid.className = "review-measurements";
-    section.insertBefore(grid, title.parentElement);
+    // The illustration and measurement rows are rendered by the main card.
     const values = Object.fromEntries(fieldsFor(piece.garment).map(field => [
       field.id, reviewInput(grid, fieldText(field, lang) + " (in)", piece.values[field.id],
         { type: "number", min: "0.01", max: "100", step: "any" })
@@ -964,10 +958,41 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     if (missing.length) gaps.push(t(piece.garment) + ": " + missing.map(f => fieldText(f, lang)).join(", "));
     return { garment: piece.garment, title, dueDate, notes, values };
   });
-  const firstGrid = root.querySelector(".review-measurements");
-  if (firstGrid) firstGrid.after(count);
-  orderReview = { customer, mobile, editors, existingJob, transcript };
+  const selected = Math.min(orderReview?.selected || 0, editors.length - 1);
+  orderReview = { customer, mobile, editors, existingJob, transcript, selected };
+  const sections = [...root.querySelectorAll("fieldset")];
+  const buttons = editors.map((editor, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pill";
+    const label = () => button.textContent = editor.title.value || t(editor.garment) + " " + (index + 1);
+    label();
+    editor.title.addEventListener("input", label);
+    button.addEventListener("click", () => select(index));
+    return button;
+  });
+  const editSizes = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = replyText(say3("Edit measurements", "కొలతలు మార్చండి", "नाप बदलें"));
+  editSizes.append(summary);
+  editSizes.addEventListener("input", render);
+  function select(index) {
+    const firstField = Object.values(editors[index].values)[0];
+    const grid = firstField.closest(".review-measurements");
+    editSizes.replaceChildren(summary, grid);
+    sections[index].append(editSizes);
+    editSizes.open = false;
+    orderReview.selected = index;
+    sections.forEach((section, i) => section.hidden = i !== index);
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+    render();
+    input.focus({ preventScroll: true });
+  }
+  byId("piece-switch").replaceChildren(...(editors.length > 1 ? buttons : []));
+  customer.addEventListener("input", render);
+  mobile.addEventListener("input", render);
   orderDialog.hidden = false;
+  select(selected);
   orderDialog.scrollTop = 0;
   if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
   const details = [...gaps, ...unclear].join(". ");
@@ -982,6 +1007,8 @@ byId("order-review-cancel").addEventListener("click", () => closeReview());
 function closeReview() {
   orderDialog.hidden = true;
   orderReview = undefined;
+  byId("piece-switch").replaceChildren();
+  render();
 }
 byId("order-review-form").addEventListener("submit", event => {
   event.preventDefault();

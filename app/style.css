@@ -232,11 +232,10 @@ dl { margin: 1.1rem 0 0; }
 #add-current-job { margin-top: .75rem; }
 #job-dialog { width: min(36rem, calc(100% - 1.5rem)); max-height: 90dvh; overflow-y: auto; color: var(--forest); }
 #job-dialog::backdrop { background: rgb(47 63 45 / .55); }
-#order-review { max-height: min(66dvh, 40rem); overflow-y: auto; overscroll-behavior: contain; padding: 1rem; }
-#order-review:not([hidden]) + .card-body { display: none; }
-.review-diagram { float: right; margin-inline-start: 1rem; }
-#order-review-fields > fieldset { clear: both; }
-#order-review::backdrop { background: rgb(47 63 45 / .55); }
+.card:has(#order-review:not([hidden])) .card-body { max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain; }
+#piece-switch { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .5rem; }
+#piece-switch:empty { display: none; }
+#piece-switch [aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 #order-review-fields label { display: grid; gap: .2rem; margin-block: .45rem; }
 #order-review-fields fieldset { margin-block: 1rem; border: 1px solid var(--line); border-radius: 12px; }
 .review-measurements { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
