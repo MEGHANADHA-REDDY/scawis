@@ -23,8 +23,10 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 def messaging_configured():
-    return all(os.getenv(name, "").strip() for name in (
-        "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE",
+    demo = os.getenv("WHATSAPP_DEMO_RECIPIENT", "").strip()
+    mode_ready = bool(re.fullmatch(r"[6-9][0-9]{9}", demo)) if demo else bool(os.getenv("WHATSAPP_TEMPLATE"))
+    return mode_ready and all(os.getenv(name, "").strip() for name in (
+        "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_ID",
         "WHATSAPP_GRAPH_VERSION", "SHOP_MESSAGING_PASSWORD"
     ))
 
@@ -127,16 +129,19 @@ class FittingHandler(SimpleHTTPRequestHandler):
                 raise ValueError
             body = json.loads(self.rfile.read(size))
             phone = body["phone"]
-            message = " ".join(body["message"].split())
-            if not re.fullmatch(r"[6-9][0-9]{9}", phone) or not 0 < len(message) <= 1000:
+            demo = os.getenv("WHATSAPP_DEMO_RECIPIENT", "").strip()
+            message = body["message"].strip() if demo else " ".join(body["message"].split())
+            if not re.fullmatch(r"[6-9][0-9]{9}", phone) or not 0 < len(message) <= (4096 if demo else 1000):
                 raise ValueError
         except (AttributeError, TypeError, ValueError, KeyError):
             self.send_error(400)
             return
         payload = {"messaging_product": "whatsapp", "to": "91" + phone, "type": "template",
-                   "template": {"name": os.environ["WHATSAPP_TEMPLATE"],
+                   "template": {"name": os.getenv("WHATSAPP_TEMPLATE"),
                                 "language": {"code": os.getenv("WHATSAPP_LANGUAGE") or "en_US"},
                                 "components": [{"type": "body", "parameters": [{"type": "text", "text": message}]}]}}
+        if demo:
+            payload = {"messaging_product": "whatsapp", "to": "91" + demo, "type": "text", "text": {"body": message}}
         url = "https://graph.facebook.com/{}/{}/messages".format(os.environ["WHATSAPP_GRAPH_VERSION"], os.environ["WHATSAPP_PHONE_ID"])
         request = Request(url, data=json.dumps(payload).encode(), headers={
             "Authorization": "Bearer " + os.environ["WHATSAPP_ACCESS_TOKEN"], "Content-Type": "application/json"})
