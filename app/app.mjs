@@ -928,6 +928,17 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   byId("order-review-transcript").textContent = transcript;
   const customer = reviewInput(root, "Customer name", name, { required: true, maxLength: 60 });
   const mobile = reviewInput(root, "Mobile number (optional)", phone, { type: "tel", maxLength: 32 });
+  const drawing = byId("diagram").cloneNode(true);
+  drawing.removeAttribute("id");
+  drawing.classList.add("review-diagram");
+  drawing.querySelectorAll("svg").forEach(svg => {
+    svg.toggleAttribute("hidden", svg.dataset.garment !== pieces[0]?.garment);
+  });
+  root.prepend(drawing);
+  const count = document.createElement("p");
+  const totals = new Map();
+  for (const piece of pieces) totals.set(piece.garment, (totals.get(piece.garment) || 0) + (existingJob?.quantity || 1));
+  count.textContent = Array.from(totals, ([type, quantity]) => t(type) + " × " + quantity).join(" · ");
   const shared = new Map();
   const gaps = [];
   const editors = pieces.map(piece => {
@@ -943,7 +954,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, values: shared.get(key) };
     const grid = document.createElement("div");
     grid.className = "review-measurements";
-    section.append(grid);
+    section.insertBefore(grid, title.parentElement);
     const values = Object.fromEntries(fieldsFor(piece.garment).map(field => [
       field.id, reviewInput(grid, fieldText(field, lang) + " (in)", piece.values[field.id],
         { type: "number", min: "0.01", max: "100", step: "any" })
@@ -953,8 +964,11 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     if (missing.length) gaps.push(t(piece.garment) + ": " + missing.map(f => fieldText(f, lang)).join(", "));
     return { garment: piece.garment, title, dueDate, notes, values };
   });
+  const firstGrid = root.querySelector(".review-measurements");
+  if (firstGrid) firstGrid.after(count);
   orderReview = { customer, mobile, editors, existingJob, transcript };
-  orderDialog.showModal();
+  orderDialog.hidden = false;
+  orderDialog.scrollTop = 0;
   if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
   const details = [...gaps, ...unclear].join(". ");
   if (details) {
@@ -964,8 +978,11 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   }
 }
 
-byId("order-review-cancel").addEventListener("click", () => orderDialog.close());
-orderDialog.addEventListener("close", () => { orderReview = undefined; });
+byId("order-review-cancel").addEventListener("click", () => closeReview());
+function closeReview() {
+  orderDialog.hidden = true;
+  orderReview = undefined;
+}
 byId("order-review-form").addEventListener("submit", event => {
   event.preventDefault();
   if (!orderReview) return;
@@ -1011,11 +1028,11 @@ byId("order-review-form").addEventListener("submit", event => {
   state = completed;
   lookup = undefined;
   selectedSavedId = state.active.id;
-  orderDialog.close();
+  closeReview();
   showTurn(say3("Order saved.", "ఆర్డర్ సేవ్ అయింది.", "ऑर्डर सेव हो गया।"));
 });
 
-async function extractTurn(transcript, active, previousActive) {
+async function extractTurn(transcript, active, previousActive, current, correction) {
   const response = await fetch("/api/extract", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -1024,7 +1041,7 @@ async function extractTurn(transcript, active, previousActive) {
   });
   if (!response.ok) throw new Error("AI unavailable");
   const result = await response.json();
-  if (previousActive !== state.active) return true;
+  if (previousActive !== state.active || (current && current !== orderReview)) return true;
   const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
   const name = cleanCustomerName(text(result.name, 60));
   const rawPhone = text(result.phone, 32);
@@ -1047,6 +1064,7 @@ async function extractTurn(transcript, active, previousActive) {
     const dueDate = /^\d{4}-\d{2}-\d{2}$/u.test(date) ? readJobDate(date) : "";
     return [{ garment: piece.garment, title: text(piece.title, 80), dueDate, notes: text(piece.notes, 500), values }];
   });
+  if (current && pieces.length !== current.editors.length) return false;
   if (!name && !phone && !pieces.length && !unclear.length) return false;
   if (!pieces.length && !unclear.length && (!name || !customerNameError(name)) &&
       (!active.customer || !name || active.customer === name) && (!phone || normalizePhone(phone))) {
@@ -1068,13 +1086,41 @@ async function extractTurn(transcript, active, previousActive) {
   }
   const sameCustomer = !name || !active.customer || name.toLowerCase() === active.customer.toLowerCase();
   openOrderReview({ name: name || active.customer, phone: phone || (sameCustomer ? active.phone : ""),
-    pieces, unclear, transcript });
+    pieces, unclear, existingJob: current?.existingJob, transcript: current ? current.transcript + "\n" + correction : transcript });
   input.value = "";
   return true;
 }
 async function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
-  if (!transcript.trim() || input.disabled || orderDialog.open) return;
+  if (!transcript.trim() || input.disabled) return;
+  if (orderReview) {
+    if (/^(?:save(?: (?:the |this )?(?:order|fitting|measurements))?|save chey(?:i|u|yu)?|save karo|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి)?)[.!?।\s]*$/iu.test(transcript.trim())) {
+      input.value = "";
+      byId("order-review-form").requestSubmit();
+      return;
+    }
+    const current = orderReview;
+    const pieces = current.editors.map(({ garment, title, dueDate, notes, values }) => ({
+      garment, title: title.value, dueDate: dueDate.value, notes: notes.value,
+      measurements: Object.fromEntries(Object.entries(values).filter(([, field]) => field.value)
+        .map(([id, field]) => [id, Number(field.value)]))
+    }));
+    const draft = { name: current.customer.value, phone: current.mobile.value, pieces };
+    input.disabled = byId("process").disabled = true;
+    try {
+      const active = state.active;
+      const updated = await extractTurn("Current order: " + JSON.stringify(draft) +
+        "\nApply this correction and return the entire updated order: " + transcript,
+        newFitting(pieces[0]?.garment), active, current, transcript);
+      if (!updated) throw new Error("Incomplete correction");
+    } catch {
+      byId("order-review-status").textContent = "Could not apply the correction. Retry or edit the card.";
+    } finally {
+      input.disabled = byId("process").disabled = false;
+      input.focus();
+    }
+    return;
+  }
   const heard = readPhone(transcript);
   {
     let usedFallback = false;
@@ -1094,7 +1140,7 @@ async function submitTurn(transcript) {
         usedFallback = true;
       } finally {
         input.disabled = byId("process").disabled = false;
-        if (!byId("job-dialog").open && !orderDialog.open) input.focus();
+        if (!byId("job-dialog").open) input.focus();
       }
     }
     if (heard) {
