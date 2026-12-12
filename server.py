@@ -50,6 +50,18 @@ class FittingHandler(SimpleHTTPRequestHandler):
     def _headers_text(self):
         return b"".join(getattr(self, "_headers_buffer", [])).decode("latin-1")
 
+    def do_GET(self):
+        if self.path != "/api/ai-status":
+            super().do_GET()
+            return
+        output = json.dumps({"enabled": bool(os.getenv("NVIDIA_API_KEY", "").strip())}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(output)))
+        self.end_headers()
+        self.wfile.write(output)
+
     def do_POST(self):
         if self.path == "/api/extract":
             self.extract()

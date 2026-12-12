@@ -19,6 +19,16 @@ let selectedSavedId;
 let pendingReuse;
 let editingName;
 let editingJob;
+let aiEnabled = false;
+if (location.protocol !== "file:") {
+  fetch("/api/ai-status", { cache: "no-store", signal: AbortSignal.timeout(3000) })
+    .then(response => response.ok ? response.json() : null)
+    .then(status => {
+      aiEnabled = status?.enabled === true;
+      byId("ai-notice").hidden = !aiEnabled;
+    })
+    .catch(() => {});
+}
 let jobTranscriptTimer;
 let storageAvailable = true;
 let lastRender = { id: undefined, values: {} };
@@ -939,7 +949,7 @@ async function submitTurn(transcript) {
     const active = state.active;
     const localCommand = /^(?:done|finish|save|yes|no|हाँ|नहीं|हो गया|सेव|అవును|కాదు|అయిపోయింది|సేవ్)(?:[.!?।\s]*$|\s)/iu.test(transcript.trim()) ||
       fittingLookup(transcript) || parseOrderCommand(transcript) || isFittingReuseCommand(transcript);
-    if (byId("ai-enabled").checked &&
+    if (aiEnabled &&
         !["replace", "save"].includes(active?.pending?.type) && !pendingReuse && !localCommand) {
       input.disabled = byId("process").disabled = true;
       byId("reply").textContent = "Reading the transcript with AI…";
@@ -983,12 +993,6 @@ function scheduleAutoSubmit(event) {
 input.addEventListener("input", scheduleAutoSubmit);
 input.addEventListener("compositionend", scheduleAutoSubmit);
 
-const aiToggle = byId("ai-enabled");
-aiToggle.checked = state.aiEnabled === true;
-aiToggle.addEventListener("change", () => {
-  state.aiEnabled = aiToggle.checked;
-  persist();
-});
 
 byId("save").addEventListener("click", () => {
   submitTurn("save");
