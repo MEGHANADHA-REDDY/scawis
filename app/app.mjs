@@ -1149,9 +1149,9 @@ async function extractTurn(transcript, active, previousActive, current, correcti
 async function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim() || input.disabled) return;
-  const saveEnding = /(?:^|[\s,.!?।])(?:save(?: (?:it|(?:the |this )?(?:order|fitting|measurements)|chey(?:i|u|yu)?|karo))?|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి| చెయ్యు| చేయు)?)\s*[.!?।]*\s*$/iu.exec(transcript);
+  const saveEnding = /(?:^|[\s,.!?।])(?:(?:(?:इसे|इसको|ऑर्डर|नाप|ise|isko|order|naap)\s+)?(?:सेव|save)\s+(?:कर\s*(?:दो|दीजिए|दें)|करो|करें|kar\s*(?:do|dijiye|dein)|karo|karen)|save(?: (?:it|(?:the |this )?(?:order|fitting|measurements)|chey(?:i|u|yu)?|karo))?|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి| చెయ్యు| చేయు)?)\s*[.!?।]*\s*$/iu.exec(transcript);
   const beforeSave = saveEnding ? transcript.slice(0, saveEnding.index).trim() : transcript;
-  const shouldSave = Boolean(saveEnding) && !/(?:don['’]?t|do not|never|should I|can I)\s*$/iu.test(beforeSave);
+  const shouldSave = Boolean(saveEnding) && !/(?:don['’]?t|do not|never|should I|can I|मत|नहीं|mat|nahi|nahin)\s*$/iu.test(beforeSave);
   if (orderReview) {
     if (saveEnding && !transcript.slice(0, saveEnding.index).trim()) {
       input.value = "";
