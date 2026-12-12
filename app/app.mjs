@@ -574,9 +574,10 @@ function renderJobs() {
   byId("add-current-job").hidden = !state.active?.savedAt;
   const list = byId("jobs");
   const today = localDate();
-  const jobs = [...state.jobs].sort((a, b) => Number(a.ready) - Number(b.ready) || a.dueDate.localeCompare(b.dueDate));
+  const jobs = [...state.jobs].sort((a, b) => Number(a.ready) - Number(b.ready) ||
+    (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
   const legend = byId("job-legend");
-  const statusOf = job => job.ready ? "ready" : job.dueDate < today ? "overdue" : job.dueDate === today ? "today" : "upcoming";
+  const statusOf = job => job.ready ? "ready" : job.dueDate && job.dueDate < today ? "overdue" : job.dueDate === today ? "today" : "upcoming";
   const counts = jobs.reduce((all, job) => ({ ...all, [statusOf(job)]: (all[statusOf(job)] ?? 0) + 1 }), {});
   legend.replaceChildren(...["overdue", "today", "ready"].filter(status => counts[status]).map(status => {
     const item = document.createElement("span");
@@ -598,7 +599,9 @@ function renderJobs() {
     const title = document.createElement("strong");
     title.textContent = `${job.customer} · ${job.title || t(job.garment)}${job.quantity > 1 ? ` × ${job.quantity}` : ""}`;
     const date = document.createElement("p");
-    const displayDate = new Date(job.dueDate + "T12:00:00").toLocaleDateString(`${lang}-IN`, { dateStyle: "medium" });
+    const displayDate = job.dueDate
+      ? new Date(job.dueDate + "T12:00:00").toLocaleDateString(`${lang}-IN`, { dateStyle: "medium" })
+      : "Date needed";
     date.textContent = `${t("jobDue")} · ${displayDate}`;
     head.append(title);
     if (statusLabels[row.dataset.status]) {
@@ -620,10 +623,20 @@ function renderJobs() {
     actions.className = "name-actions";
     const edit = document.createElement("button");
     edit.type = "button";
-    edit.textContent = t("jobEdit");
-    edit.addEventListener("click", () => openJobEditor(job, job));
+    const missing = fieldsFor(job.garment).filter(field => !Number.isFinite(job.values[field.id]));
+    edit.textContent = missing.length ? "Complete measurements" : t("jobEdit");
+    edit.addEventListener("click", () => openOrderReview({
+      name: job.customer, phone: phoneFor(job), pieces: [job], existingJob: job,
+      transcript: job.transcript ?? ""
+    }));
+    if (missing.length) {
+      const warning = document.createElement("p");
+      warning.textContent = "Needs measurements: " + missing.map(field => fieldText(field, lang)).join(", ");
+      head.append(warning);
+    }
     const ready = document.createElement("button");
     ready.type = "button";
+    ready.disabled = Boolean(missing.length && !job.ready);
     ready.textContent = t(job.ready ? "jobMarkOpen" : "jobMarkReady");
     ready.addEventListener("click", () => {
       job.ready = !job.ready;
@@ -890,7 +903,105 @@ function phoneTurn({ phone, raw }) {
   );
 }
 
-async function extractTurn(transcript, active, previousActive = active) {
+const orderDialog = byId("order-review");
+let orderReview;
+
+function reviewInput(parent, labelText, value, attributes = {}) {
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  const field = document.createElement(attributes.type === "textarea" ? "textarea" : "input");
+  for (const [key, entry] of Object.entries(attributes)) {
+    if (key !== "type" || entry !== "textarea") field[key] = entry;
+  }
+  field.value = value ?? "";
+  label.append(field);
+  parent.append(label);
+  return field;
+}
+
+function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", existingJob }) {
+  const root = byId("order-review-fields");
+  root.replaceChildren();
+  byId("order-review-status").textContent = unclear.length
+    ? "Check these details: " + unclear.join(", ")
+    : "Blank measurements can be completed later from Stitching jobs.";
+  byId("order-review-transcript").textContent = transcript;
+  const customer = reviewInput(root, "Customer name", name, { required: true, maxLength: 60 });
+  const mobile = reviewInput(root, "Mobile number (optional)", phone, { type: "tel", maxLength: 32 });
+  const editors = pieces.map(piece => {
+    const section = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = t(piece.garment);
+    section.append(legend);
+    root.append(section);
+    const title = reviewInput(section, t("jobItem"), piece.title, { maxLength: 80 });
+    const dueDate = reviewInput(section, t("jobDue"), piece.dueDate, { type: "date" });
+    const notes = reviewInput(section, t("jobNotes"), piece.notes, { type: "textarea", maxLength: 500 });
+    const grid = document.createElement("div");
+    grid.className = "review-measurements";
+    section.append(grid);
+    const values = Object.fromEntries(fieldsFor(piece.garment).map(field => [
+      field.id, reviewInput(grid, fieldText(field, lang) + " (in)", piece.values[field.id],
+        { type: "number", min: "0.01", max: "100", step: "any" })
+    ]));
+    return { garment: piece.garment, title, dueDate, notes, values };
+  });
+  orderReview = { customer, mobile, editors, existingJob, transcript };
+  orderDialog.showModal();
+}
+
+byId("order-review-cancel").addEventListener("click", () => orderDialog.close());
+orderDialog.addEventListener("close", () => { orderReview = undefined; });
+byId("order-review-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!orderReview) return;
+  const { customer, mobile, editors, existingJob, transcript } = orderReview;
+  const name = cleanCustomerName(customer.value);
+  const error = customerNameError(name);
+  const phone = normalizePhone(mobile.value);
+  if (error || (mobile.value.trim() && !phone)) {
+    byId("order-review-status").textContent = error ? replyText(error) : "Enter a valid Indian mobile number or leave it blank.";
+    return;
+  }
+  const savedAt = new Date().toISOString();
+  const fittings = [];
+  const jobs = editors.map(({ garment, title, dueDate, notes, values }) => {
+    const fitting = {
+      ...newFitting(garment),
+      customer: name, phone, savedAt,
+      values: Object.fromEntries(Object.entries(values).filter(([, input]) => input.value !== "")
+        .map(([id, input]) => [id, Number(input.value)]))
+    };
+    if (existingJob?.fittingId) fitting.id = existingJob.fittingId;
+    fittings.push(fitting);
+    const job = makeJob(fitting, { title: title.value.trim(), dueDate: dueDate.value, notes: notes.value.trim(), transcript });
+    if (existingJob) {
+      job.id = existingJob.id;
+      job.quantity = existingJob.quantity;
+      job.ready = existingJob.ready;
+    }
+    return job;
+  });
+  const keepDraft = existingJob && state.active && !state.active.savedAt;
+  const completed = { ...state, active: keepDraft ? state.active : fittings.at(-1),
+    garment: keepDraft ? state.garment : fittings.at(-1).garment,
+    saved: [...fittings, ...state.saved.filter(fitting => fitting.id !== existingJob?.fittingId)],
+    jobs: [...state.jobs.filter(job => job.id !== existingJob?.id), ...jobs]
+  };
+  try {
+    localStorage.setItem(key, JSON.stringify(completed));
+  } catch {
+    byId("order-review-status").textContent = t("storageError");
+    return;
+  }
+  state = completed;
+  lookup = undefined;
+  selectedSavedId = state.active.id;
+  orderDialog.close();
+  showTurn(say3("Order saved.", "ఆర్డర్ సేవ్ అయింది.", "ऑर्डर सेव हो गया।"));
+});
+
+async function extractTurn(transcript, active, previousActive) {
   const response = await fetch("/api/extract", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -899,52 +1010,59 @@ async function extractTurn(transcript, active, previousActive = active) {
   });
   if (!response.ok) throw new Error("AI unavailable");
   const result = await response.json();
-  if (previousActive !== state.active || active.savedAt) return true;
-  const name = typeof result.name === "string" ? cleanCustomerName(result.name) : "";
-  const customer = name && !customerNameError(name, lang) ? name : "";
-  const values = {};
-  const lines = customer ? [customer] : [];
-  for (const field of fieldsFor(active.garment)) {
-    const value = result.measurements?.[field.id];
-    if (!Number.isFinite(value) || value <= 0 || value > 100) continue;
-    values[field.id] = value;
-    const previous = active.values[field.id];
-    lines.push(`${fieldText(field, lang)}: ${previous !== undefined && previous !== value ? previous + " → " : ""}${value} in`);
+  if (previousActive !== state.active) return true;
+  const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
+  const name = cleanCustomerName(text(result.name, 60));
+  const rawPhone = text(result.phone, 32);
+  const phone = normalizePhone(rawPhone) || rawPhone;
+  const unclear = Array.isArray(result.unclear) ? result.unclear
+    .filter(value => typeof value === "string").slice(0, 8).map(value => text(value, 160)) : [];
+  const extracted = Array.isArray(result.pieces) ? result.pieces : [];
+  if (extracted.length > 12) unclear.push("Only the first 12 pieces are shown. Dictate the rest separately.");
+  const pieces = extracted.slice(0, 12).flatMap(piece => {
+    if (!piece || !["blouse", "shirt", "pants"].includes(piece.garment)) {
+      unclear.push("Garment type. Choose blouse, shirt, or pants and dictate that piece again.");
+      return [];
+    }
+    const values = {};
+    for (const field of fieldsFor(piece.garment)) {
+      const value = piece.measurements?.[field.id];
+      if (Number.isFinite(value) && value > 0 && value <= 100) values[field.id] = value;
+    }
+    const date = text(piece.dueDate, 10);
+    const dueDate = /^\d{4}-\d{2}-\d{2}$/u.test(date) ? readJobDate(date) : "";
+    return [{ garment: piece.garment, title: text(piece.title, 80), dueDate, notes: text(piece.notes, 500), values }];
+  });
+  if (!name && !phone && !pieces.length && !unclear.length) return false;
+  if (!pieces.length && !unclear.length && (!name || !customerNameError(name)) &&
+      (!active.customer || !name || active.customer === name) && (!phone || normalizePhone(phone))) {
+    state.active = active;
+    if (name) active.customer = name;
+    if (phone) active.phone = phone;
+    if (active.pending?.type === "name" && name) active.pending = null;
+    persist();
+    const label = [active.customer, phone && formatPhone(phone)].filter(Boolean).join(" · ");
+    showTurn(say3(label, label, label));
+    return true;
   }
-  const jobText = (key, max) => typeof result.job?.[key] === "string" ? result.job[key].trim().slice(0, max) : "";
-  const rawDate = jobText("dueDate", 10);
-  const dueDate = /^\d{4}-\d{2}-\d{2}$/u.test(rawDate) ? readJobDate(rawDate) : "";
-  const job = { title: jobText("title", 80), dueDate, notes: jobText("notes", 500) };
-  const hasJob = Object.values(job).some(Boolean);
-  if (hasJob) lines.push([job.title, dueDate, job.notes].filter(Boolean).join(" · "));
-  const unclear = Array.isArray(result.unclear) ? result.unclear.filter(value => typeof value === "string").slice(0, 5).map(value => value.slice(0, 100)) : [];
-  if (name && !customer) unclear.push("Customer name spelling or script");
-  if (!lines.length && !unclear.length) return false;
-  if (unclear.length) lines.push("Please repeat: " + unclear.join(", "));
-  // A first name is visible and editable on the draft. Confirm replacements
-  // and measurement or job proposals before applying them.
-  const firstNameOnly = customer && !active.customer && !Object.keys(values).length && !hasJob && !unclear.length;
-  if (!firstNameOnly && !window.confirm("Review the details AI heard. Apply them to this draft?\n\n" + lines.join("\n"))) return true;
-  state.active = active;
-  if (customer) active.customer = customer;
-  Object.assign(active.values, values);
-  if (active.pending?.type === "name" && customer) active.pending = null;
-  if (active.pending?.type === "value" && Object.hasOwn(values, active.pending.id)) active.pending = null;
-  if (hasJob) active.jobDraft = Object.fromEntries(Object.entries(job).map(([key, value]) => [key, value || active.jobDraft?.[key] || ""]));
-  persist();
-  showTurn(say3(
-    lines.join(". ") + ". Review the card, then say Done to save.",
-    lines.join(". ") + ". కొలతలు చూసి అయిపోయింది అనండి.",
-    lines.join(". ") + ". नाप जाँचें, फिर हो गया कहें।"
-  ));
+  if (!pieces.length) {
+    pieces.push({ garment: active.garment ?? "blouse", values: {} });
+  }
+  if (pieces.length === 1 && pieces[0].garment === (active.garment ?? "blouse") &&
+      (!name || !active.customer || name.toLowerCase() === active.customer.toLowerCase())) {
+    pieces[0].values = { ...active.values, ...pieces[0].values };
+  }
+  const sameCustomer = !name || !active.customer || name.toLowerCase() === active.customer.toLowerCase();
+  openOrderReview({ name: name || active.customer, phone: phone || (sameCustomer ? active.phone : ""),
+    pieces, unclear, transcript });
+  input.value = "";
   return true;
 }
-
 async function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
-  if (!transcript.trim()) return;
+  if (!transcript.trim() || input.disabled || orderDialog.open) return;
   const heard = readPhone(transcript);
-  if (!heard) {
+  {
     let usedFallback = false;
     const active = state.active;
     const localCommand = /^(?:done|finish|save|yes|no|हाँ|नहीं|हो गया|सेव|అవును|కాదు|అయిపోయింది|సేవ్)(?:[.!?।\s]*$|\s)/iu.test(transcript.trim()) ||
@@ -962,8 +1080,13 @@ async function submitTurn(transcript) {
         usedFallback = true;
       } finally {
         input.disabled = byId("process").disabled = false;
-        if (!byId("job-dialog").open) input.focus();
+        if (!byId("job-dialog").open && !orderDialog.open) input.focus();
       }
+    }
+    if (heard) {
+      const first = heard.rest ? replyFor(heard.rest).reply : null;
+      showTurn(join3(first, phoneTurn(heard)));
+      return;
     }
     const { reply, browse } = replyFor(transcript);
     showTurn(reply, browse);
@@ -974,8 +1097,6 @@ async function submitTurn(transcript) {
     if (active?.savedAt && active.jobDraft && !byId("job-dialog").open) openJobEditor(active);
     return;
   }
-  const first = heard.rest ? replyFor(heard.rest).reply : null;
-  showTurn(join3(first, phoneTurn(heard)));
 }
 
 byId("form").addEventListener("submit", event => {

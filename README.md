@@ -35,7 +35,7 @@ For NVIDIA NIM, set `NVIDIA_API_KEY`. The default model is `nvidia/nemotron-3.5-
 
 For Docker Compose, copy `.env.example` to `.env` and set the NVIDIA key there. Rebuild with `docker compose up --build -d --wait`. Leave the key empty to use the built-in parser.
 
-When the server has an NVIDIA key, natural dictation uses NVIDIA automatically and the app displays a transcript-sharing notice. Start a fitting and dictate as usual. Try **“Chottu Sachin ke measurements, collar fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine. Blue shirt due fifteen December. Slim fit, no chest pocket.”** Select Men’s shirt first. Review and apply the proposed fields. Say **“Done”** to save the fitting, then review and save the prefilled stitching job. Use one garment job per turn when pieces have different deadlines.
+When the server has an NVIDIA key, natural dictation uses NVIDIA automatically and the app displays a transcript-sharing notice. Start a fitting and dictate as usual. Try **“Chottu Sachin ke measurements, collar fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine. Blue shirt due fifteen December. Slim fit, no chest pocket.”** Select Men’s shirt first. Review the customer name, phone, measurements, and per-piece job details in one screen, then select **Save order**. You can dictate several pieces with different deadlines and instructions. Missing measurements stay blank and the job can be reopened through **Complete measurements**. The original transcript is available in the review.
 
 If AI extraction fails, the built-in rules handle the turn. Check that the name, units, measurements, date, and notes are correct before saving.
 

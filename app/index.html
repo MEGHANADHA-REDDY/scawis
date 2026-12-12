@@ -189,6 +189,15 @@
 <div class="name-actions"><button class="primary" type="submit" data-copy="jobSave">Save job</button><button id="cancel-job" type="button" data-copy="cancelName">Cancel</button></div>
 </form>
 </dialog>
+<dialog id="order-review" class="panel" aria-labelledby="order-review-title">
+<h2 id="order-review-title">Review fitting and stitching details</h2>
+<p id="order-review-status" role="status"></p>
+<details><summary>Wispr Flow transcript</summary><p id="order-review-transcript"></p></details>
+<form id="order-review-form">
+<div id="order-review-fields"></div>
+<div class="name-actions"><button class="primary" type="submit">Save order</button><button type="button" id="order-review-cancel">Cancel</button></div>
+</form>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span class="toast-check" aria-hidden="true"></span><span id="toast-text"></span></div>
 </body>
 </html>
