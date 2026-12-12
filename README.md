@@ -31,9 +31,9 @@ Open **[http://localhost:8080](http://localhost:8080/)** on the computer running
 
 ### Optional AI extraction
 
-For NVIDIA NIM, set `NVIDIA_API_KEY`. The default model is `nvidia/nemotron-3.5-super-vl-120b-a12b`. To use a different hosted chat model, set `NVIDIA_MODEL` to its exact model ID. NVIDIA takes precedence when its key is set.
+For NVIDIA NIM, set `NVIDIA_API_KEY`. The default model is `nvidia/nemotron-3.5-super-vl-120b-a12b`. To use a different hosted chat model, set `NVIDIA_MODEL` to its exact model ID.
 
-For Gemini, set `GEMINI_API_KEY` in your server environment, or copy `.env.example` to `.env` for Docker Compose and set the key there. Rebuild with `docker compose up --build -d --wait`. Leave the key empty to use the built-in parser. The app starts without it.
+For Docker Compose, copy `.env.example` to `.env` and set the NVIDIA key there. Rebuild with `docker compose up --build -d --wait`. Leave the key empty to use the built-in parser.
 
 Start a fitting and enable **Use AI for natural dictation**. This sends the current transcript to the configured provider. Try **“Chottu Sachin ke measurements, collar fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine. Blue shirt due fifteen December. Slim fit, no chest pocket.”** Select Men’s shirt first. Review and apply the proposed fields. Say **“Done”** to save the fitting, then review and save the prefilled stitching job. Use one garment job per turn when pieces have different deadlines.
 

@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from piper import PiperVoice
-from gemini import DEFAULT_NVIDIA_MODEL, FIELDS, extract_transcript
+from nvidia_ai import DEFAULT_NVIDIA_MODEL, FIELDS, extract_transcript
 
 
 ROOT = Path(__file__).resolve().parent
@@ -89,9 +89,8 @@ class FittingHandler(SimpleHTTPRequestHandler):
             pass
 
     def extract(self):
-        nvidia_key = os.getenv("NVIDIA_API_KEY", "").strip()
+        key = os.getenv("NVIDIA_API_KEY", "").strip()
         nvidia_model = os.getenv("NVIDIA_MODEL", "").strip() or DEFAULT_NVIDIA_MODEL
-        key = nvidia_key or os.getenv("GEMINI_API_KEY", "").strip()
         if not key:
             self.send_error(503, "AI extraction not configured")
             return
@@ -112,7 +111,7 @@ class FittingHandler(SimpleHTTPRequestHandler):
             self.send_error(400)
             return
         try:
-            output = json.dumps(extract_transcript(key, text, garment, today, nvidia_model if nvidia_key else "")).encode()
+            output = json.dumps(extract_transcript(key, text, garment, today, nvidia_model)).encode()
         except Exception:
             self.send_error(502, "AI extraction unavailable")
             return
