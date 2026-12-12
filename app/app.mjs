@@ -585,6 +585,57 @@ function customerMessage(group, ready) {
   if (group.every(j => j.unitPrice != null)) lines.push("Total ₹" + total.toFixed(2));
   return lines.join("\n");
 }
+async function addCardImage(box, message) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 880;
+  const ctx = canvas.getContext("2d");
+  const lines = [];
+  ctx.font = "24px sans-serif";
+  for (const paragraph of message.split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/\s+/u)) {
+      const next = line ? line + " " + word : word;
+      if (line && ctx.measureText(next).width > 792) { lines.push(line); line = word; }
+      else line = next;
+    }
+    lines.push(line);
+  }
+  canvas.height = 120 + lines.length * 38;
+  ctx.fillStyle = "#f6f7ec";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#2f3f2d";
+  ctx.font = "bold 34px serif";
+  ctx.fillText("Bolkar Fit", 44, 54);
+  ctx.font = "24px sans-serif";
+  lines.forEach((line, i) => ctx.fillText(line, 44, 108 + i * 38, 792));
+  const original = box.firstChild;
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!blob || box.firstChild !== original) return;
+  const file = new File([blob], "bolkar-fit-invoice.png", {type: "image/png"});
+  const download = document.createElement("button");
+  download.type = "button";
+  download.textContent = "Download card image";
+  download.onclick = () => {
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement("a");
+    anchor.download = file.name;
+    anchor.href = url;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  box.append(" ", download);
+  if (navigator.canShare?.({files: [file]})) {
+    const share = document.createElement("button");
+    share.type = "button";
+    share.textContent = "Share card image";
+    share.onclick = async () => {
+      try { await navigator.share({files: [file]}); }
+      catch (error) { if (error.name !== "AbortError") showToast("Use Download card image to attach it in WhatsApp."); }
+    };
+    box.append(" ", share);
+  }
+}
+
 async function notifyCustomer(group, ready) {
   const phone = normalizePhone(phoneFor(group[0]));
   if (!phone) return;
@@ -596,8 +647,8 @@ async function notifyCustomer(group, ready) {
   link.textContent = "Open WhatsApp with " + (ready ? "pickup invoice" : "measurement card and invoice");
   box.replaceChildren(link);
   if (!ready) {
-    // Voice saves finish asynchronously; same-tab navigation avoids popup blocking.
-    window.location.assign(link.href);
+    window.open(link.href, "_blank", "noopener,noreferrer");
+    await addCardImage(box, message);
     return;
   }
   try {
