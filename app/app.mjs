@@ -2,7 +2,7 @@ import { cleanCustomerName, customerNameError, fieldsFor, fittingConfirmation, n
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
-import { localDate, makeJob, parseJobSpeech } from "./jobs.mjs";
+import { localDate, makeJob, parseJobSpeech, readJobDate } from "./jobs.mjs";
 import { addDemoData } from "./demo.mjs";
 import { formatPhone, garmentNames, normalizePhone, parseOrderCommand, readPhone, sharedMeasurements, whatsappLink } from "./orders.mjs";
 
@@ -533,9 +533,10 @@ function openJobEditor(fitting, job = null) {
   transcript.value = "";
   transcript.placeholder = t("jobVoicePlaceholder");
   byId("job-feedback").textContent = "";
-  byId("job-title").value = job?.title ?? "";
-  byId("job-due").value = job?.dueDate ?? "";
-  byId("job-notes").value = job?.notes ?? "";
+  const details = job ?? fitting?.jobDraft;
+  byId("job-title").value = details?.title ?? "";
+  byId("job-due").value = details?.dueDate ?? "";
+  byId("job-notes").value = details?.notes ?? "";
   byId("job-dialog").showModal();
   transcript.focus();
 }
@@ -676,6 +677,8 @@ byId("job-editor").addEventListener("submit", event => {
     const fitting = state.saved.find(record => record.id === byId("job-fitting").value);
     if (!fitting) return;
     state.jobs.push(makeJob(fitting, details));
+    delete fitting.jobDraft;
+    if (state.active?.id === fitting.id) delete state.active.jobDraft;
   }
   closeJobEditor();
   persist();
@@ -877,13 +880,82 @@ function phoneTurn({ phone, raw }) {
   );
 }
 
-function submitTurn(transcript) {
+async function extractTurn(transcript, active) {
+  const response = await fetch("/api/extract", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ transcript, garment: active.garment ?? "blouse", today: localDate() }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error("AI unavailable");
+  const result = await response.json();
+  if (active !== state.active || active.savedAt) return true;
+  const name = typeof result.name === "string" ? cleanCustomerName(result.name) : "";
+  const customer = name && !customerNameError(name, lang) ? name : "";
+  const values = {};
+  const lines = customer ? [customer] : [];
+  for (const field of fieldsFor(active.garment)) {
+    const value = result.measurements?.[field.id];
+    if (!Number.isFinite(value) || value <= 0 || value > 100) continue;
+    values[field.id] = value;
+    const previous = active.values[field.id];
+    lines.push(`${fieldText(field, lang)}: ${previous !== undefined && previous !== value ? previous + " → " : ""}${value} in`);
+  }
+  const jobText = (key, max) => typeof result.job?.[key] === "string" ? result.job[key].trim().slice(0, max) : "";
+  const rawDate = jobText("dueDate", 10);
+  const dueDate = /^\d{4}-\d{2}-\d{2}$/u.test(rawDate) ? readJobDate(rawDate) : "";
+  const job = { title: jobText("title", 80), dueDate, notes: jobText("notes", 500) };
+  const hasJob = Object.values(job).some(Boolean);
+  if (hasJob) lines.push([job.title, dueDate, job.notes].filter(Boolean).join(" · "));
+  const unclear = Array.isArray(result.unclear) ? result.unclear.filter(value => typeof value === "string").slice(0, 5).map(value => value.slice(0, 100)) : [];
+  if (!lines.length && !unclear.length) return false;
+  if (unclear.length) lines.push("Please repeat: " + unclear.join(", "));
+  if (!window.confirm("Review the details AI heard. Apply them to this draft?\n\n" + lines.join("\n"))) return true;
+  if (customer) active.customer = customer;
+  Object.assign(active.values, values);
+  if (active.pending?.type === "name" && customer) active.pending = null;
+  if (active.pending?.type === "value" && Object.hasOwn(values, active.pending.id)) active.pending = null;
+  if (hasJob) active.jobDraft = Object.fromEntries(Object.entries(job).map(([key, value]) => [key, value || active.jobDraft?.[key] || ""]));
+  persist();
+  showTurn(say3(
+    lines.join(". ") + ". Review the card, then say Done to save.",
+    lines.join(". ") + ". కొలతలు చూసి అయిపోయింది అనండి.",
+    lines.join(". ") + ". नाप जाँचें, फिर हो गया कहें।"
+  ));
+  return true;
+}
+
+async function submitTurn(transcript) {
   clearTimeout(autoSubmitTimer);
   if (!transcript.trim()) return;
   const heard = readPhone(transcript);
   if (!heard) {
+    let usedFallback = false;
+    const active = state.active;
+    const localCommand = /^(?:done|finish|save|yes|no|हाँ|नहीं|हो गया|सेव|అవును|కాదు|అయిపోయింది|సేవ్)(?:[.!?।\s]*$|\s)/iu.test(transcript.trim()) ||
+      fittingLookup(transcript) || parseOrderCommand(transcript) || isFittingReuseCommand(transcript);
+    if (byId("ai-enabled").checked && active && !active.savedAt &&
+        !["replace", "save"].includes(active.pending?.type) && !pendingReuse && !localCommand) {
+      input.disabled = byId("process").disabled = true;
+      byId("reply").textContent = "Reading the transcript with AI…";
+      try {
+        if (await extractTurn(transcript, active)) return;
+      } catch {
+        // Keep the built-in parser usable if the key, model, or network is unavailable.
+        if (state.active !== active) return;
+        usedFallback = true;
+      } finally {
+        input.disabled = byId("process").disabled = false;
+        if (!byId("job-dialog").open) input.focus();
+      }
+    }
     const { reply, browse } = replyFor(transcript);
     showTurn(reply, browse);
+    if (usedFallback) {
+      byId("reply").textContent += lang === "te" ? " AI అందుబాటులో లేదు." :
+        lang === "hi" ? " AI उपलब्ध नहीं है।" : " AI unavailable. Used the built-in parser.";
+    }
+    if (active?.savedAt && active.jobDraft && !byId("job-dialog").open) openJobEditor(active);
     return;
   }
   const first = heard.rest ? replyFor(heard.rest).reply : null;

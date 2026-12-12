@@ -29,6 +29,16 @@ Open **[http://localhost:8080](http://localhost:8080/)** on the computer running
 
 ## Set up Wispr Flow
 
+### Optional AI extraction
+
+For NVIDIA NIM, set `NVIDIA_API_KEY`. The default model is `nvidia/nemotron-3.5-super-vl-120b-a12b`. To use a different hosted chat model, set `NVIDIA_MODEL` to its exact model ID. NVIDIA takes precedence when its key is set.
+
+For Gemini, set `GEMINI_API_KEY` in your server environment, or copy `.env.example` to `.env` for Docker Compose and set the key there. Rebuild with `docker compose up --build -d --wait`. Leave the key empty to use the built-in parser. The app starts without it.
+
+Start a fitting and enable **Use AI for natural dictation**. This sends the current transcript to the configured provider. Try **“Chottu Sachin ke measurements, collar fifteen, shoulder eighteen, chest forty, waist thirty-six, sleeve twenty-four, shirt length thirty, cuff nine. Blue shirt due fifteen December. Slim fit, no chest pocket.”** Select Men’s shirt first. Review and apply the proposed fields. Say **“Done”** to save the fitting, then review and save the prefilled stitching job. Use one garment job per turn when pieces have different deadlines.
+
+If AI extraction fails, the built-in rules handle the turn. Check that the name, units, measurements, date, and notes are correct before saving.
+
 1. Install and sign in to **Wispr Flow** on the device you will use for dictation.
 2. Select the same language in **Bolkar Fit** and **Wispr Flow**. The app's switch changes its interface and replies. Wispr Flow's setting controls transcription.
 3. Turn on sound, select the **Dictation** field, and use Wispr Flow's start and stop controls for each turn. Bolkar Fit processes the text automatically after Flow inserts it.

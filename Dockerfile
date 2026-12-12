@@ -5,6 +5,6 @@ RUN pip install --no-cache-dir piper-tts==1.4.1 \
     && (python -m piper.download_voices --download-dir voices te_IN-maya-medium hi_IN-pratham-medium \
         || python -m piper.download_voices --download-dir voices te_IN-maya-medium hi_IN-pratham-medium)
 COPY app/ ./app/
-COPY server.py .
+COPY server.py gemini.py ./
 EXPOSE 8080
 CMD ["python", "server.py", "--host", "0.0.0.0"]
