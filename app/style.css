@@ -483,3 +483,5 @@ form:focus-within kbd.hint { visibility: hidden; }
 .call-link::before { content: "☎"; margin-right: .4rem; }
 .call-link:hover { background: rgba(61, 82, 57, .08); }
 .job-row .name-actions .muted { flex-basis: 100%; margin: .2rem 0 0; font-size: .9rem; }
+
+#order-review-fields [hidden], #measurements[hidden] { display: none; }

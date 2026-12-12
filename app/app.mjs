@@ -835,7 +835,11 @@ function openNameEditor(record) {
   nameInput.select();
 }
 
-byId("edit-name").addEventListener("click", () => orderReview ? orderReview.customer.focus() : openNameEditor(state.active));
+byId("edit-name").addEventListener("click", () => {
+  if (!orderReview) return openNameEditor(state.active);
+  orderReview.customer.parentElement.hidden = orderReview.mobile.parentElement.hidden = false;
+  orderReview.customer.focus();
+});
 byId("cancel-name").addEventListener("click", () => {
   editingName = undefined;
   render();
@@ -933,6 +937,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   byId("order-review-transcript").textContent = transcript;
   const customer = reviewInput(root, "Customer name", name, { required: true, maxLength: 60 });
   const mobile = reviewInput(root, "Mobile number (optional)", phone, { type: "tel", maxLength: 32 });
+  customer.parentElement.hidden = mobile.parentElement.hidden = true;
   const shared = new Map();
   const gaps = [];
   const editors = pieces.map(piece => {
@@ -968,7 +973,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     const label = () => button.textContent = editor.title.value || t(editor.garment) + " " + (index + 1);
     label();
     editor.title.addEventListener("input", label);
-    button.addEventListener("click", () => select(index));
+    button.addEventListener("click", () => select(index, true));
     return button;
   });
   const editSizes = document.createElement("details");
@@ -976,24 +981,47 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   summary.textContent = replyText(say3("Edit measurements", "కొలతలు మార్చండి", "नाप बदलें"));
   editSizes.append(summary);
   editSizes.addEventListener("input", render);
-  function select(index) {
+  const measurements = document.createElement("button");
+  measurements.type = "button";
+  measurements.className = "pill";
+  measurements.textContent = replyText(say3("Measurements", "కొలతలు", "नाप"));
+  measurements.onclick = () => select(orderReview.selected, false);
+  function select(index, showDetails = false) {
     const firstField = Object.values(editors[index].values)[0];
     const grid = firstField.closest(".review-measurements");
     editSizes.replaceChildren(summary, grid);
     sections[index].append(editSizes);
     editSizes.open = false;
+    byId("measurements").hidden = showDetails;
+    byId("order-review-title").hidden = !showDetails;
+    measurements.setAttribute("aria-pressed", String(!showDetails));
     orderReview.selected = index;
-    sections.forEach((section, i) => section.hidden = i !== index);
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === index)));
+    sections.forEach((section, i) => section.hidden = !showDetails || i !== index);
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(showDetails && i === index)));
     render();
     input.focus({ preventScroll: true });
+    if (showDetails) {
+      const editor = editors[index];
+      const missing = fieldsFor(editor.garment).filter(f => !editor.values[f.id].value).map(f => fieldText(f, lang));
+      if (!editor.dueDate.value) missing.push(t("jobDue"));
+      if (!editor.notes.value.trim()) missing.push(t("jobNotes"));
+      if (missing.length) {
+        const detail = missing.join(", ");
+        const reply = say3("Missing: " + detail, "నమోదు కాలేదు: " + detail, "दर्ज नहीं है: " + detail);
+        byId("order-review-status").textContent = replyText(reply);
+        say(reply);
+      } else byId("order-review-status").textContent = "";
+    } else byId("order-review-status").textContent = "";
   }
-  byId("piece-switch").replaceChildren(...(editors.length > 1 ? buttons : []));
+  byId("piece-switch").replaceChildren(measurements, ...buttons);
   customer.addEventListener("input", render);
   mobile.addEventListener("input", render);
   orderDialog.hidden = false;
   select(selected);
   orderDialog.scrollTop = 0;
+  for (const editor of editors) {
+    if (!editor.dueDate.value) gaps.push((editor.title.value || t(editor.garment)) + ": " + t("jobDue"));
+  }
   if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
   const details = [...gaps, ...unclear].join(". ");
   if (details) {
@@ -1007,6 +1035,7 @@ byId("order-review-cancel").addEventListener("click", () => closeReview());
 function closeReview() {
   orderDialog.hidden = true;
   orderReview = undefined;
+  byId("measurements").hidden = false;
   byId("piece-switch").replaceChildren();
   render();
 }
