@@ -33,7 +33,7 @@ def extract_transcript(key, transcript, garment, today, nvidia_model=DEFAULT_NVI
         "Only extract current measurements, omit ambiguous values. Keep notes in the original language and preserve negatives. "
         "Resolve clear deadlines to YYYY-MM-DD using the supplied date. "
         "Return a separate piece for each garment, even two shirts. Keep each deadline and instructions with its piece. "
-        "Share measurements only when the speaker explicitly says to use the same measurements. "
+        "For one customer, apply general shirt measurements to every shirt. Likewise share general measurements across pieces of the same garment type. Explicit piece-specific values override only that piece. "
         "Put unresolved garment assignments, conflicting values, or unclear dates in unclear. "
         "Never merge separate pieces or customers. Do not output save or other actions."
     )

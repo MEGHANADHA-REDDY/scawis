@@ -928,6 +928,8 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   byId("order-review-transcript").textContent = transcript;
   const customer = reviewInput(root, "Customer name", name, { required: true, maxLength: 60 });
   const mobile = reviewInput(root, "Mobile number (optional)", phone, { type: "tel", maxLength: 32 });
+  const shared = new Map();
+  const gaps = [];
   const editors = pieces.map(piece => {
     const section = document.createElement("fieldset");
     const legend = document.createElement("legend");
@@ -937,6 +939,8 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     const title = reviewInput(section, t("jobItem"), piece.title, { maxLength: 80 });
     const dueDate = reviewInput(section, t("jobDue"), piece.dueDate, { type: "date" });
     const notes = reviewInput(section, t("jobNotes"), piece.notes, { type: "textarea", maxLength: 500 });
+    const key = JSON.stringify([piece.garment, fieldsFor(piece.garment).map(f => piece.values[f.id])]);
+    if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, values: shared.get(key) };
     const grid = document.createElement("div");
     grid.className = "review-measurements";
     section.append(grid);
@@ -944,10 +948,20 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
       field.id, reviewInput(grid, fieldText(field, lang) + " (in)", piece.values[field.id],
         { type: "number", min: "0.01", max: "100", step: "any" })
     ]));
+    shared.set(key, values);
+    const missing = fieldsFor(piece.garment).filter(f => piece.values[f.id] == null);
+    if (missing.length) gaps.push(t(piece.garment) + ": " + missing.map(f => fieldText(f, lang)).join(", "));
     return { garment: piece.garment, title, dueDate, notes, values };
   });
   orderReview = { customer, mobile, editors, existingJob, transcript };
   orderDialog.showModal();
+  if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
+  const details = [...gaps, ...unclear].join(". ");
+  if (details) {
+    const reply = say3("Please check the missing or unclear details. " + details, "ఈ వివరాలు చూసుకోండి. " + details, "ये जानकारी जाँचें। " + details);
+    byId("order-review-status").textContent = replyText(reply);
+    say(reply);
+  }
 }
 
 byId("order-review-cancel").addEventListener("click", () => orderDialog.close());
