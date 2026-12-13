@@ -74,6 +74,9 @@ class FittingHandler(SimpleHTTPRequestHandler):
         return db
 
     def store_card(self):
+        if os.getenv("VERCEL"):
+            self.send_error(503, "Share a self-contained card on this host")
+            return
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if self.headers.get_content_type() != "application/json" or not 0 < size <= 24000:

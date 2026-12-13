@@ -608,7 +608,7 @@ async function notifyCustomer(group, ready) {
   let message = shareMessage(group, ready);
   const tab = ready ? null : window.open("about:blank", "_blank");
   if (tab) tab.opener = null;
-  if (full.origin === location.origin) {
+  if (full.origin === location.origin && !location.hostname.endsWith(".vercel.app")) {
     try {
       const res = await fetch("/api/cards", {method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({token:full.hash.slice(1)}), signal:AbortSignal.timeout(3000)});
