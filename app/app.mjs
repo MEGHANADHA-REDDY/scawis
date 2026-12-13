@@ -1,4 +1,6 @@
 import { encodeCard } from "./card-link.mjs";
+import { flowOrder } from "./flow.mjs";
+import { spokenSizes } from "./fitting.mjs";
 import { cleanCustomerName, customerNameError, fieldsFor, fittingConfirmation, newFitting, runTurn, updateCustomerName } from "./fitting.mjs";
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
@@ -21,6 +23,15 @@ let pendingReuse;
 let editingName;
 let editingJob;
 let aiEnabled = false;
+// Keep the disclosure in the scrolling page on phones, outside the fixed dock.
+const mobileLayout = matchMedia("(max-width: 760px)");
+function placeAiNotice() {
+  const notice = byId("ai-notice");
+  if (mobileLayout.matches) document.querySelector(".intro").after(notice);
+  else byId("form").after(notice);
+}
+mobileLayout.addEventListener("change", placeAiNotice);
+placeAiNotice();
 if (location.protocol !== "file:") {
   fetch("/api/ai-status", { cache: "no-store", signal: AbortSignal.timeout(3000) })
     .then(response => response.ok ? response.json() : null)
@@ -486,6 +497,8 @@ function render() {
   const fields = fieldsFor(garment);
   const garmentCopy = { title: `${garment}Title`, sample: `${garment}Sample`, reuseHelp: `${garment}ReuseHelp` };
   document.documentElement.lang = lang;
+  document.querySelectorAll(".dialog-close").forEach(button => button.setAttribute("aria-label", t("closeDialog")));
+  byId("open-rates").setAttribute("aria-label", t("shopRates"));
   document.title = `Bolkar Fit · ${t(isBlouse ? "title" : garmentCopy.title)}`;
   document.querySelectorAll("[data-copy]").forEach(element => {
     const key = element.dataset.copy;
@@ -531,7 +544,8 @@ function render() {
   byId("meter").value = count;
   byId("measurements").replaceChildren(...makeRows(values, garment, marks));
   const save = byId("save");
-  save.hidden = !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
+  save.hidden = !!piece || !active || Boolean(active.savedAt) || count !== fields.length || active.pending?.type === "replace";
+  if (piece) updateReceipt();
   save.textContent = t("save");
   const units = document.querySelector(".units");
   units.setAttribute("aria-label", t("units"));
@@ -548,7 +562,7 @@ function render() {
 }
 
 function openJobEditor(fitting, job = null) {
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   clearTimeout(jobTranscriptTimer);
   if (hasOfflineVoice) primePlayback();
   editingJob = { job };
@@ -592,7 +606,7 @@ function cardLink(group) {
   const url = new URL("card.html", localStorage.getItem("public-card-base") || document.baseURI);
   const card = [group[0].customer, group.map(j => [j.title || t(j.garment), j.quantity || 1,
     j.unitPrice ?? null, j.dueDate || "", fieldsFor(j.garment).filter(f => Number.isFinite(j.values[f.id]))
-      .map(f => [f.label, j.values[f.id]])])];
+      .map(f => [f.label, j.values[f.id]]), j.advance])];
   url.hash = encodeCard(card);
   return url.href;
 }
@@ -673,6 +687,8 @@ function renderJobs() {
   }
   list.replaceChildren(...Array.from(groups.values(), group => {
     const container = document.createElement("section");
+    const toolbar = document.createElement("div");
+    toolbar.className = "job-actions";
     for (const job of group) {
     const row = document.createElement("article");
     row.className = "job-row";
@@ -687,6 +703,11 @@ function renderJobs() {
       : "Date needed";
     date.textContent = `${t("jobDue")} · ${displayDate}`;
     head.append(title);
+    if (job.unitPrice != null && job.advance != null) {
+      const payment = document.createElement("p");
+      payment.textContent = receipt(job);
+      head.append(payment);
+    }
     if (statusLabels[row.dataset.status]) {
       const pill = document.createElement("span");
       pill.className = "status-pill";
@@ -702,8 +723,8 @@ function renderJobs() {
     const values = document.createElement("dl");
     values.append(...makeRows(job.values, job.garment));
     measurements.append(summary, values);
-    const actions = document.createElement("div");
-    actions.className = "name-actions";
+    const actions = group.length === 1 ? toolbar : document.createElement("div");
+    actions.className = "job-actions";
     const edit = document.createElement("button");
     edit.type = "button";
     const missing = fieldsFor(job.garment).filter(field => !Number.isFinite(job.values[field.id]));
@@ -732,7 +753,11 @@ function renderJobs() {
       renderJobs();
       if (!done) notifyCustomer(group, true);
     };
-    container.append(ready);
+    if (group.length > 1) {
+      container.className = "job-group";
+      container.append(toolbar);
+    }
+    toolbar.append(ready);
     const phone = phoneFor(group[0]);
     if (phone) {
       const call = document.createElement("a");
@@ -740,7 +765,7 @@ function renderJobs() {
       const share = document.createElement("a");
       share.href = whatsappLink(phone, shareMessage(group, done));
       share.textContent = t("sendWhatsapp"); share.target = "_blank"; share.rel = "noopener"; share.className = "wa-send";
-      container.append(call, share);
+      toolbar.append(call, share);
     }
     return container;
   }));
@@ -755,6 +780,8 @@ function closeJobEditor() {
 byId("add-job").addEventListener("click", () => openJobEditor(state.saved[0]));
 byId("add-current-job").addEventListener("click", () => openJobEditor(state.active));
 byId("cancel-job").addEventListener("click", closeJobEditor);
+byId("job-dialog").querySelector(".dialog-close").onclick = closeJobEditor;
+byId("shop-rates").querySelector(".dialog-close").onclick = () => byId("shop-rates").close();
 byId("job-dialog").addEventListener("cancel", event => {
   event.preventDefault();
   closeJobEditor();
@@ -824,6 +851,10 @@ byId("speak-here").addEventListener("click", () => {
 });
 
 byId("new").addEventListener("click", () => {
+  if (orderReview) {
+    if (!window.confirm(t("discard"))) return;
+    closeReview();
+  }
   if (hasOfflineVoice) primePlayback();
   if (state.active && !state.active.savedAt) {
     const okay = window.confirm(t("discard"));
@@ -834,7 +865,7 @@ byId("new").addEventListener("click", () => {
   lookup = undefined;
   selectedSavedId = undefined;
   pendingReuse = undefined;
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   input.value = "";
   persist();
   render();
@@ -877,7 +908,7 @@ byId("replay").addEventListener("click", () => {
 });
 
 function showTurn(reply, browseHistory = false) {
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   input.value = "";
   render();
   input.focus();
@@ -901,7 +932,7 @@ function persistFitting() {
 
 function openNameEditor(record) {
   if (!record) return;
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   if (hasOfflineVoice) primePlayback();
   editingName = record;
   byId("name-error").textContent = "";
@@ -963,7 +994,9 @@ function replyFor(transcript) {
   if (order) return { reply: order };
   const active = state.active;
   const found = lookupTurn(transcript);
+  const before = !found && active && !active.savedAt ? JSON.stringify(active) : null;
   const reply = found ?? runTurn(active, transcript, lang);
+  if (before && !active.savedAt && before !== JSON.stringify(active)) previousDraft = JSON.parse(before);
   if (!found) persistFitting();
   return { reply, browse: Boolean(found) };
 }
@@ -1024,6 +1057,27 @@ function measurementReadback(pieces) {
   return say3(summary("en"), summary("te"), summary("hi"));
 }
 
+function receipt({unitPrice, advance = 0, quantity = 1}) {
+  const total = Number((unitPrice * quantity).toFixed(2));
+  return t("totalPrice") + " ₹" + total + " · " + t("advance") + " ₹" + advance +
+    " · " + t("balance") + " ₹" + Number((total - advance).toFixed(2));
+}
+
+function reviewPiece(editor) {
+  return {
+    garment: editor.garment, title: editor.title.value, notes: editor.notes.value,
+    quantity: orderReview.existingJob?.quantity || 1, dueDate: editor.dueDate.value,
+    unitPrice: Number(editor.price.value), advance: Number(editor.advance.value),
+    values: Object.fromEntries(Object.entries(editor.values).filter(([, f]) => f.value).map(([k,f]) => [k, Number(f.value)]))
+  };
+}
+
+function updateReceipt() {
+  const piece = reviewPiece(orderReview.editors[orderReview.selected]);
+  const date = piece.dueDate && new Date(piece.dueDate + "T12:00:00").toLocaleDateString(lang + "-IN", {dateStyle:"medium"});
+  byId("receipt").textContent = [orderReview.customer.value, t(piece.garment), date && t("jobDue") + " " + date, receipt(piece)].filter(Boolean).join(" · ");
+}
+
 function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", existingJob }) {
   const root = byId("order-review-fields");
   root.replaceChildren();
@@ -1031,9 +1085,10 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     ? "Check these details: " + unclear.join(", ")
     : "Blank measurements can be completed later from Stitching jobs.";
   byId("order-review-transcript").textContent = transcript;
-  const customer = reviewInput(root, "Customer name", name, { required: true, maxLength: 60 });
-  const mobile = reviewInput(root, "Mobile number", phone, { type: "tel", maxLength: 32 });
-  customer.parentElement.hidden = mobile.parentElement.hidden = true;
+  const customer = reviewInput(root, t("customer"), name, { required: true, maxLength: 60 });
+  const mobile = reviewInput(root, t("mobileFlow"), phone, { type: "tel", maxLength: 32 });
+  customer.parentElement.hidden = !!name;
+  mobile.parentElement.hidden = !!phone;
   const shared = new Map();
   const gaps = [];
   const editors = pieces.map(piece => {
@@ -1045,9 +1100,12 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     const title = reviewInput(section, t("jobItem"), piece.title, { maxLength: 80 });
     const dueDate = reviewInput(section, t("jobDue"), piece.dueDate, { type: "date" });
     const notes = reviewInput(section, t("jobNotes"), piece.notes, { type: "textarea", maxLength: 500 });
-    const price = reviewInput(section, "Stitching price per piece (₹)", piece.unitPrice ?? defaultPrice(piece.garment), { type: "number", min: "0", max: "1000000", step: "0.01", required: true });
+    const money = { type: "number", min: "0", max: "1000000", step: "0.01", required: true };
+    const price = reviewInput(section, t("piecePrice"), piece.unitPrice ?? defaultPrice(piece.garment), money);
+    const advance = reviewInput(section, t("advance") + " (₹)", piece.advance ?? 0, money);
+    section.addEventListener("input", updateReceipt);
     const key = JSON.stringify([piece.garment, fieldsFor(piece.garment).map(f => piece.values[f.id])]);
-    if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, price, values: shared.get(key) };
+    if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, price, advance, values: shared.get(key) };
     const grid = document.createElement("div");
     grid.className = "review-measurements";
     // The illustration and measurement rows are rendered by the main card.
@@ -1058,7 +1116,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     shared.set(key, values);
     const missing = fieldsFor(piece.garment).filter(f => piece.values[f.id] == null);
     if (missing.length) gaps.push(t(piece.garment) + ": " + missing.map(f => fieldText(f, lang)).join(", "));
-    return { garment: piece.garment, title, dueDate, notes, price, values };
+    return { garment: piece.garment, title, dueDate, notes, price, advance, values };
   });
   const selected = Math.min(orderReview?.selected || 0, editors.length - 1);
   orderReview = { customer, mobile, editors, existingJob, transcript, selected };
@@ -1121,8 +1179,10 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   }
   if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
   const details = [...gaps, ...unclear].join(". ");
-  const readback = measurementReadback(pieces);
-  const reply = details ? join3(readback, say3("Please check: " + details, "ఈ వివరాలు చూసుకోండి. " + details, "ये जानकारी जाँचें। " + details)) : readback;
+  const bill = byId("receipt").textContent;
+  const readback = join3(measurementReadback(pieces), say3(bill,bill,bill));
+  const check = details ? join3(readback, say3("Please check: " + details, "ఈ వివరాలు చూసుకోండి. " + details, "ये जानकारी जाँचें। " + details)) : readback;
+  const reply = join3(check, phone ? localizedReply("confirmOrder") : phoneRequired());
   if (replyText(reply)) {
     byId("order-review-status").textContent = replyText(reply);
     say(reply);
@@ -1161,10 +1221,14 @@ byId("order-review-form").addEventListener("submit", event => {
     input.focus();
     return;
   }
+  if (editors.some(e => Number(e.advance.value) > Number(e.price.value) * (existingJob?.quantity || 1))) {
+    say(localizedReply("overpaid"));
+    return;
+  }
   const savedAt = new Date().toISOString();
   const fittings = [];
   const orderId = existingJob?.orderId || crypto.randomUUID();
-  const jobs = editors.map(({ garment, title, dueDate, notes, values, price }) => {
+  const jobs = editors.map(({ garment, title, dueDate, notes, values, price, advance }) => {
     const fitting = {
       ...newFitting(garment),
       customer: name, phone, savedAt,
@@ -1176,6 +1240,7 @@ byId("order-review-form").addEventListener("submit", event => {
     const job = makeJob(fitting, { title: title.value.trim(), dueDate: dueDate.value, notes: notes.value.trim(), transcript });
     job.orderId = orderId;
     job.unitPrice = Number(price.value);
+    job.advance = Number(advance.value);
     if (existingJob) {
       job.id = existingJob.id;
       job.quantity = existingJob.quantity;
@@ -1203,15 +1268,43 @@ byId("order-review-form").addEventListener("submit", event => {
   showTurn(join3(say3("Order saved.", "ఆర్డర్ సేవ్ అయింది.", "ऑर्डर सेव हो गया।"), measurementReadback(jobs)));
 });
 
+const progress = byId("flow-progress");
+let readingTimer;
+function showProgress(key) {
+  const label = byId("flow-progress-text");
+  label.dataset.copy = key;
+  label.textContent = t(key);
+  progress.hidden = false;
+}
+
+function cancelScheduledTurn() {
+  clearTimeout(autoSubmitTimer);
+  clearTimeout(readingTimer);
+  if (!input.disabled) progress.hidden = true;
+}
+
+async function modelDetails(path, options) {
+  showProgress("fetchingFlow");
+  const waiting = setTimeout(() => showProgress("waitingFlow"), 3500);
+  try {
+    const response = await fetch(path, options);
+    if (!response.ok) throw new Error("AI unavailable");
+    clearTimeout(waiting);
+    showProgress("finishingFlow");
+    return await response.json();
+  } finally {
+    clearTimeout(waiting);
+    progress.hidden = true;
+  }
+}
+
 async function extractTurn(transcript, active, previousActive, current, correction) {
-  const response = await fetch("/api/extract", {
+  const result = await modelDetails("/api/extract", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ transcript, garment: active.garment ?? "blouse", today: localDate() }),
     signal: AbortSignal.timeout(22000)
   });
-  if (!response.ok) throw new Error("AI unavailable");
-  const result = await response.json();
   if (previousActive !== state.active || (current && current !== orderReview)) return true;
   const text = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
   const name = cleanCustomerName(text(result.name, 60));
@@ -1256,6 +1349,13 @@ async function extractTurn(transcript, active, previousActive, current, correcti
     pieces[0].values = { ...active.values, ...pieces[0].values };
   }
   const sameCustomer = !name || !active.customer || name.toLowerCase() === active.customer.toLowerCase();
+  if (current) pieces.forEach((piece, i) => {
+    const old = current.editors[i];
+    if (old?.garment === piece.garment) {
+      piece.advance = Number(old.advance.value);
+      piece.unitPrice ??= Number(old.price.value);
+    }
+  });
   openOrderReview({ name: name || active.customer, phone: phone || (sameCustomer ? active.phone : ""),
     pieces, unclear, existingJob: current?.existingJob, transcript: current ? current.transcript + "\n" + correction : transcript });
   input.value = "";
@@ -1353,11 +1453,9 @@ async function answerCardQuestion(question) {
   if (!pieces.length) return showTurn(localizedReply("idle"));
   input.disabled = true;
   try {
-    const response = await fetch("/api/card-question", {method:"POST", headers:{"Content-Type":"application/json"},
+    const {topic, indices, field} = await modelDetails("/api/card-question", {method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({transcript:question, garment:pieces[0].garment || "blouse", today:localDate(),
         pieces:pieces.map(p => ({title:p.title, garment:p.garment}))}), signal:AbortSignal.timeout(22000)});
-    if (!response.ok) throw Error();
-    const {topic, indices, field} = await response.json();
     if (!Array.isArray(indices) || !indices.length || !indices.every(i => Number.isInteger(i) && pieces[i])) throw Error();
     const selected = [...new Set(indices)].map(i => pieces[i]);
     const missing = replyText(say3("not recorded", "నమోదు కాలేదు", "दर्ज नहीं है"));
@@ -1385,9 +1483,66 @@ async function answerCardQuestion(question) {
   finally { input.disabled = false; input.focus(); }
 }
 
+let previousDraft;
+byId("hear-steps").onclick = () => {
+  if (hasOfflineVoice) primePlayback();
+  state.sound = canSpeak;
+  render();
+  say(localizedReply("flowSteps"));
+};
+function scrollToPanel(id) {
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  byId(id).scrollIntoView({ behavior, block: "start" });
+}
+byId("find-flow").onclick = () => scrollToPanel("history-panel");
+byId("jobs-flow").onclick = () => scrollToPanel("jobs-panel");
+byId("open-rates").onclick = () => byId("shop-rates").showModal();
+byId("undo-flow").onclick = () => submitTurn("undo");
+
+function undoTurn() {
+  if (orderReview?.previous) {
+    input.value = "";
+    openOrderReview(orderReview.previous);
+  } else if (!orderReview && previousDraft && state.active?.id === previousDraft.id && !state.active.savedAt) {
+    state.active = previousDraft;
+    previousDraft = undefined;
+    persist();
+    showTurn(localizedReply("undone"));
+  } else showTurn(localizedReply("retryFlow"));
+}
+
+function localFlow(text) {
+  const current = orderReview;
+  if (current && current.editors.length !== 1) return false;
+  const active = state.active;
+  const draft = !current && active && !active.savedAt ? active : null;
+  const old = current && reviewPiece(current.editors[0]);
+  const change = flowOrder(text, old);
+  if (!change) return false;
+  if (change.invalid || (draft && (draft.customer || Object.keys(draft.values).length) &&
+      (draft.garment !== change.garment || (draft.customer && draft.customer.toLowerCase() !== change.name.toLowerCase())))) {
+    showTurn(localizedReply("retryFlow"));
+    return true;
+  }
+  const piece = {...old, ...change, values: {...(old || draft)?.values, ...change.values}};
+  const previous = current && {name: current.customer.value, phone: current.mobile.value, pieces: [old],
+    transcript: current.transcript, existingJob: current.existingJob};
+  input.value = "";
+  openOrderReview({name: change.name || previous?.name, phone: change.phone || previous?.phone || draft?.phone,
+    pieces:[piece], existingJob: current?.existingJob, transcript: [previous?.transcript, text].filter(Boolean).join("\n")});
+  orderReview.previous = previous;
+  return true;
+}
+
 async function submitTurn(transcript) {
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   if (!transcript.trim() || input.disabled) return;
+  const command = transcript.trim().replace(/[.!।]+$/u,"");
+  if (/^(?:undo|go back|వెనక్కి|वापस)$/iu.test(command)) return undoTurn();
+  if (/^(?:repeat|say again|మళ్ళీ చెప్పు|మళ్లీ చెప్పు|फिर से बोलो)$/iu.test(command)) {
+    input.value = "";
+    return say(lastReply || localizedReply("flowSteps"));
+  }
   const saveEnding = /(?:^|[\s,.!?।])(?:(?:(?:इसे|इसको|ऑर्डर|नाप|ise|isko|order|naap)\s+)?(?:सेव|save)\s+(?:कर\s*(?:दो|दीजिए|दें)|करो|करें|kar\s*(?:do|dijiye|dein)|karo|karen)|save(?: (?:it|(?:the |this )?(?:order|fitting|measurements)|chey(?:i|u|yu)?|karo))?|सेव(?: कर दो| करो)?|సేవ్(?: చేయి| చెయ్యి| చెయ్యు| చేయు)?)\s*[.!?।]*\s*$/iu.exec(transcript);
   const beforeSave = saveEnding ? transcript.slice(0, saveEnding.index).trim() : transcript;
   const shouldSave = Boolean(saveEnding) && !/(?:don['’]?t|do not|never|should I|can I|मत|नहीं|mat|nahi|nahin)\s*$/iu.test(beforeSave);
@@ -1400,6 +1555,16 @@ async function submitTurn(transcript) {
     await answerCardQuestion(transcript);
     return;
   }
+  const spoken = (shouldSave ? beforeSave : transcript).trim();
+  if (spoken && localFlow(spoken)) return;
+  if (!orderReview && state.active && !state.active.savedAt &&
+      /(?:\bincrease\b|\breduce\b|\bdecrease\b|పెంచు|తగ్గించు|बढ़ा|घटा|कम कर)/iu.test(spoken)) {
+    const sizes = spokenSizes(spoken, state.active.garment, state.active.values);
+    if (!sizes) return showTurn(localizedReply("retryFlow"));
+    const [id, value] = Object.entries(sizes)[0];
+    const field = fieldsFor(state.active.garment).find(f => f.id === id);
+    return showTurn(replyFor(field.aliases[0] + " " + value).reply);
+  }
   if (orderReview) {
     if (saveEnding && !transcript.slice(0, saveEnding.index).trim()) {
       input.value = "";
@@ -1407,12 +1572,13 @@ async function submitTurn(transcript) {
       return;
     }
     const current = orderReview;
-    const heardPhone = readPhone(beforeSave);
+    const heardPhone = readPhone(beforeSave) || (/^[+\d०-९౦-౯\s.-]+$/u.test(beforeSave) && readPhone("phone " + beforeSave));
     if (heardPhone?.phone && !heardPhone.rest) {
       current.mobile.value = heardPhone.phone;
       current.mobile.parentElement.hidden = true;
       input.value = "";
       render();
+      say(localizedReply("confirmOrder"));
       if (shouldSave) byId("order-review-form").requestSubmit();
       return;
     }
@@ -1447,7 +1613,6 @@ async function submitTurn(transcript) {
     if (aiEnabled &&
         !["replace", "save"].includes(active?.pending?.type) && !pendingReuse && !localCommand) {
       input.disabled = true;
-      byId("reply").textContent = "Reading the transcript with AI…";
       try {
         const draft = !active || active.savedAt ? newFitting(state.garment ?? active?.garment) : active;
         if (await extractTurn(shouldSave && beforeSave ? beforeSave : transcript, draft, active)) {
@@ -1487,9 +1652,10 @@ byId("form").addEventListener("submit", event => {
 });
 
 function scheduleAutoSubmit(event) {
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   if (event.isComposing || !input.value.trim()) return;
   // Wait for the field to settle in case dictation arrives in several edits.
+  readingTimer = setTimeout(() => showProgress("readingFlow"), 220);
   autoSubmitTimer = setTimeout(() => submitTurn(input.value), 700);
 }
 
@@ -1521,7 +1687,7 @@ document.querySelectorAll("button[data-garment]").forEach(button => {
     if (garment === (active?.garment ?? state.garment ?? "blouse")) return;
     if (active && !active.savedAt && (active.customer || Object.keys(active.values).length || active.pending) &&
         !window.confirm(t("switchGarment"))) return;
-    clearTimeout(autoSubmitTimer);
+    cancelScheduledTurn();
     input.value = "";
     speechEngine?.cancel();
     cancelPlayback();
@@ -1572,6 +1738,20 @@ if ("serviceWorker" in navigator && isSecureContext) {
 
 // On phones the dictation dock is pinned to the bottom; keep page padding and the toast clear of it.
 const dock = byId("dock");
+const replyToggle = byId("reply-toggle");
+const replyLine = byId("reply");
+function fitReply() {
+  replyToggle.hidden = true;
+  replyToggle.setAttribute("aria-expanded", "false");
+  if (mobileLayout.matches) replyToggle.hidden = replyLine.scrollWidth <= replyLine.clientWidth;
+}
+replyToggle.onclick = () => {
+  replyToggle.setAttribute("aria-expanded", String(replyToggle.getAttribute("aria-expanded") !== "true"));
+  replyLine.scrollTop = 0;
+};
+new MutationObserver(fitReply).observe(replyLine, {childList:true});
+window.addEventListener("resize", fitReply);
+document.fonts.ready.then(fitReply);
 const fitDock = () => document.documentElement.style.setProperty("--dock-h", `${dock.offsetHeight}px`);
 if (globalThis.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
 fitDock();
@@ -1585,7 +1765,7 @@ document.addEventListener("keydown", event => {
 });
 input.addEventListener("keydown", event => {
   if (event.key !== "Escape" || !input.value) return;
-  clearTimeout(autoSubmitTimer);
+  cancelScheduledTurn();
   input.value = "";
 });
 
@@ -1598,20 +1778,11 @@ guide.addEventListener("toggle", () => {
 });
 
 lastReply = state.active?.pending?.reply;
-const publicSite = byId("public-card-base");
-publicSite.value = localStorage.getItem("public-card-base") || "";
-publicSite.onchange = () => {
-  const value = publicSite.value.trim();
-  if (!value) { localStorage.removeItem("public-card-base"); return; }
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:") throw Error();
-    localStorage.setItem("public-card-base", url.href);
-    publicSite.setCustomValidity("");
-  } catch { publicSite.setCustomValidity("Enter the HTTPS address of your deployed Bolkar Fit site."); publicSite.reportValidity(); }
-};
 for (const garment of ["shirt","pants","blouse"]) {
-  const field = reviewInput(byId("price-settings"), t(garment) + " (₹)", defaultPrice(garment), {type:"number", min:"0", max:"1000000", step:"0.01", required:true});
+  const field = reviewInput(byId("price-settings"), "", defaultPrice(garment), {type:"number", min:"0", max:"1000000", step:"0.01", required:true});
+  const caption = document.createElement("span");
+  caption.dataset.copy = garment;
+  field.before(caption, " (₹)");
   field.onchange = () => {
     if (!field.reportValidity()) return;
     state.rates = {...state.rates, [garment]: Number(field.value)};

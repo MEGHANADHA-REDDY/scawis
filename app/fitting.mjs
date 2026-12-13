@@ -76,6 +76,8 @@ const hindi = [
   ["pachaas", "pachas", "पचास"]
 ];
 const numbers = new Map();
+for (const [i, word] of "zero okati rendu moodu nalugu aidu aaru edu enimidi tommidi padi".split(" ").entries()) numbers.set(word, i);
+for (const [word, value] of Object.entries({ padnalugu:14, padnalugunnara:14.5, muppai:30, muppayi:30, iravai:20, nalabhai:40, seventy:70, eighty:80, ninety:90 })) numbers.set(word, value);
 teluguNumbers.forEach((word, index) => numbers.set(word, index + 1));
 for (const [word, value] of [
   ["పధ్నాలుగు", 14], ["పదనాలుగు", 14], ["పద్దెనిమిది", 18], ["తొమ్మిదిన్నర", 9.5],
@@ -130,6 +132,8 @@ export function fittingConfirmation(transcript) {
 }
 
 function measurementTokens(text) {
+  if (/[¼½¾/]/u.test(text)) text = text.replace(/(\d+)\s*(¼|½|¾|[13]\s*\/\s*4|1\s*\/\s*2)/gu, (_, n, f) =>
+    String(Number(n) + (/[¾3]/u.test(f) ? .75 : /[½2]/u.test(f) ? .5 : .25)));
   return normalize(text).match(/-?\d+(?:\.\d+)?|[\p{L}\p{M}]+|[.,!?;।。\n]/gu) ?? [];
 }
 
@@ -166,6 +170,9 @@ function readNumber(words, index) {
   if (fraction === undefined) {
     let suffix = whole.end;
     while (joins.has(words[suffix])) suffix += 1;
+    if (["quarter", "పావు", "paavu"].includes(words[suffix])) return { value: whole.value + .25, end: suffix + 1 };
+    if (words[suffix] === "ముప్పావు") return { value: whole.value + .75, end: suffix + 1 };
+    if (words[suffix] === "three" && ["quarters", "fourths"].includes(words[suffix+1])) return { value: whole.value + .75, end: suffix + 2 };
     if (halves.has(words[suffix])) {
       return { value: whole.value + .5, end: suffix + 1 };
     }
@@ -182,9 +189,10 @@ const inchUnits = new Set(["in", "inch", "inches", "इंच", "అంగుళ
 const alternatives = new Set(["or", "या", "లేదా"]);
 const unrelatedUnits = new Set(["minute", "minutes", "second", "seconds", "day", "days", "times", "बार", "मिनट", "నిమిషాలు"]);
 const correctionPatterns = [
+  ["kaadu"], ["kadu"], ["nahi"],
   ["actually"], ["sorry"], ["rather"], ["make", "it"], ["change", "it", "to"], ["no", "make", "it"],
   ["i", "mean"], ["instead", "use"], ["use"], ["नहीं"], ["असल", "में"], ["नहीं", "इसे"],
-  ["కాదు"], ["అసలు"], ["బదులుగా"]
+  ["కాదు"], ["అసలు"], ["బదులుగా"], ["no"]
 ];
 const historyCue = /(?:^| )(?:last time|previously|old measurement|earlier|पिछली बार|पहले|పోయినసారి|పోయిన సారి|గతసారి|గత సారి)(?: |$)/u;
 const questionCue = /^(?:was|is|did|what|would|could|क्या)(?: |$)/u;
@@ -214,8 +222,16 @@ function readMeasurement({ words, before = [] }) {
     const correction = correctionPatterns.find(phrase => matchesAt(words, phrase, index));
     const alternative = alternatives.has(words[index]);
     if (!correction && !alternative && clauseBreaks.has(separator) && separator !== ",") break;
-    const next = readNumber(words, index + (correction?.length ?? Number(alternative)));
-    if (!next || unrelatedUnits.has(words[next.end])) break;
+    let start = index + (correction?.length ?? Number(alternative));
+    if (correction) {
+      while (clauseBreaks.has(words[start])) start++;
+      if (matchesAt(words, ["make","it"], start)) start += 2;
+    }
+    const next = readNumber(words, start);
+    if (!next || unrelatedUnits.has(words[next.end])) {
+      if (correction || alternative) values.length = 0;
+      break;
+    }
     const nextWrongUnit = otherUnits.has(words[next.end]);
     if (correction) {
       values.length = 0;
@@ -553,4 +569,49 @@ export function runTurn(fitting, transcript, language) {
   }
   if (pending?.reply) return pending.reply;
   return note("Please repeat the measurement name and number.", "కొలత పేరు, సంఖ్య మళ్ళీ చెప్పండి.", "नाप का नाम और नंबर फिर से बोलें।");
+}
+
+export function readAmount(text) {
+  if (!/^[\p{L}\p{M}\p{Nd}\s,.-]+$/u.test(text) || /\d\s*-\s*\d|\.\d{3}|,(?!\d{3}\b)/u.test(text)) return null;
+  text = text.replace(/([\p{L}\p{M}])-([\p{L}\p{M}])/gu,"$1 $2");
+  const words = tokenize(text.replace(/(\d),(?=\d)/gu,"$1"));
+  if (!words.length || /[-/]/u.test(text)) return null;
+  let total = 0;
+  for (let i = 0; i < words.length;) {
+    const n = readWhole(words, i);
+    if (!n) return null;
+    i = n.end;
+    const scale = words[i];
+    if (["hundred","सौ","వందలు","వంద"].includes(scale)) total += n.value * 100;
+    else if (["thousand","हजार","हज़ार","వేలు"].includes(scale)) total += n.value * 1000;
+    else return i === words.length ? total + n.value : null;
+    i++;
+    if (words[i] === "and") i++;
+  }
+  return total;
+}
+
+// A null result means this isn't a size command. False requests clarification.
+export function spokenSizes(text, garment, previous = {}) {
+  const { chunks } = splitMeasurements(measurementTokens(text), aliasesFor(garment));
+  if (!chunks.length) return null;
+  const values = {};
+  const up = /(?:\bincrease\b|\badd\b|పెంచు|बढ़ा)/iu.test(text);
+  const down = /(?:\breduce\b|\bdecrease\b|తగ్గించు|घटा|कम कर)/iu.test(text);
+  if ((up || down) && (chunks.length !== 1 || up === down || /\bcm\b|सेमी|సెం/iu.test(text))) return false;
+  for (const chunk of chunks) {
+    const id = chunk.field.id;
+    const reading = readMeasurement(chunk);
+    if (reading.wrongUnit || id in values) return false;
+    let value = reading.values[0];
+    if (up || down) {
+      const words = chunk.words.filter(w => !["by","a","increase","reduce","decrease","add","of"].includes(w));
+      const amount = halves.has(words[0]) ? .5 : ["quarter","పావు"].includes(words[0]) ? .25 : readNumber(words,0)?.value;
+      if (!(amount > 0) || !previous[id] || reading.values.length > 1) return false;
+      value = previous[id] + (up ? amount : -amount);
+    } else if (reading.values.length !== 1) return false;
+    if (!(value > 0 && value <= 100)) return false;
+    values[id] = value;
+  }
+  return values;
 }

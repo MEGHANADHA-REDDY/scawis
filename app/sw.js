@@ -1,12 +1,13 @@
 // Keeps the app shell on the device so Bolkar Fit opens and records fittings without internet.
 // Bump VERSION when the file list changes; content changes are picked up by the network-first fetch.
-const VERSION = "bolkar-fit-v6";
+const VERSION = "bolkar-fit-v8";
 const SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./fonts.css",
   "./app.mjs",
+  "./flow.mjs",
   "./card-link.mjs",
   "./fitting.mjs",
   "./history.mjs",
@@ -15,6 +16,8 @@ const SHELL = [
   "./demo.mjs",
   "./language.mjs",
   "./playback.mjs",
+  "./steps-te.wav",
+  "./steps-hi.wav",
   "./manifest.webmanifest",
   "./icons/icon-180.png",
   "./icons/icon-192.png",
@@ -52,6 +55,10 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== location.origin) return;
+  if (/\/steps-(te|hi)\.wav$/.test(new URL(request.url).pathname)) {
+    event.respondWith(caches.match(request).then(hit => hit || fetch(request)));
+    return;
+  }
   // Give up on a hanging connection (weak signal) after 4 seconds and use the saved copy.
   const network = Promise.race([
     fetch(request),

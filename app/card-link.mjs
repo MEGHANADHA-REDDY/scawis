@@ -3,7 +3,7 @@ const labels = ["Neck", "Shoulder", "Chest", "Waist", "Sleeve length", "Shirt le
 
 export function encodeCard([name, pieces]) {
   const previous = [];
-  const compact = pieces.map(([title, qty, price, date, values]) => {
+  const compact = pieces.map(([title, qty, price, date, values, advance]) => {
     const packed = values.flatMap(([field, value]) => {
       const index = labels.indexOf(field);
       return [index < 0 ? field : index, value];
@@ -11,7 +11,9 @@ export function encodeCard([name, pieces]) {
     const signature = JSON.stringify(packed);
     const same = previous.indexOf(signature);
     previous.push(signature);
-    return [title, qty, price, date, same < 0 ? packed : same];
+    const piece = [title, qty, price, date, same < 0 ? packed : same];
+    if (advance) piece.push(advance);
+    return piece;
   });
   const bytes = new TextEncoder().encode(JSON.stringify([name, compact]));
   return "v2." + btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replaceAll("+","-").replaceAll("/","_").replace(/=+$/u,"");

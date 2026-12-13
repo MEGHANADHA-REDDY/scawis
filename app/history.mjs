@@ -31,6 +31,7 @@ export function fittingLookup(transcript) {
 }
 
 export function isFittingReuseCommand(transcript) {
+  if (/^(?:same measurements as last time|same as last time|గత సారి కొలతలు|पिछली बार वाला नाप)[.!।]*$/iu.test(transcript.trim())) return true;
   const text = transcript.normalize("NFC").trim().toLowerCase().replace(/[.!?।。]+$/u, "");
   return /^(?:use this fitting(?: for (?:a )?new (?:blouse|shirt|pants?|trousers?))?|use these measurements for (?:a )?new (?:blouse|shirt|pants?|trousers?)|reuse this fitting|copy this fitting|ఈ కొలతలు కొత్త (?:బ్లౌజ్|షర్టు|షర్ట్|ప్యాంటు|ప్యాంట్) కోసం వాడండి|ఈ ఫిట్టింగ్ మళ్ళీ వాడండి|ये नाप (?:नए ब्लाउज़|नए ब्लाउज|नई शर्ट|नई पैंट) के लिए इस्तेमाल करें|यह फिटिंग दोबारा इस्तेमाल करें)$/u.test(text);
 }

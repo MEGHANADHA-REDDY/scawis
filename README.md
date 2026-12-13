@@ -28,6 +28,24 @@ docker compose up --build -d --wait
 
 **Testing without a model key?** Start a blouse fitting and try shorter turns: “Customer name Anita”, “Mobile number [your number]”, then “Shoulder sixteen, bust thirty-six, waist thirty, sleeve ten, blouse length fifteen.” Say “Done” to save the completed fitting. Use **Add stitching job** to enter delivery details. To diagnose a dictation issue, paste the exact transcript in the same field.
 
+## Try a complete order with Wispr Flow
+
+Select the language and tap **Wispr Flow** to focus the dictation field. Start dictation in Flow. For spoken guidance, tap the speaker next to Wispr Flow. You can still use **New fitting** for the original step-by-step workflow.
+
+Try saying “Anita madam blouse, shoulder fourteen and a half, chest thirty-six, waist thirty, sleeve ten, blouse length fifteen, delivery Saturday, stitching charge eight hundred, advance three hundred.”
+
+Stop Flow and check the readback. The single-garment review should show ₹800 total, ₹300 received and ₹500 due. Give the customer's phone number, then say “Save” after checking the order. Saving opens the existing WhatsApp sharing flow. Only send a card to the intended customer.
+
+- Give measurements in inches. The centimetre switch changes the display.
+- Say “Sleeve half inch increase cheyyi”, “Delivery Saturday kaadu Monday” or “Waist thirty, sorry, thirty-two” while reviewing.
+- “Advance four hundred” replaces the advance. “Advance another 100” adds ₹100. Say “Undo” to reverse the last size or payment correction in a single-piece review, or “Repeat” to hear the reply again.
+- A weekday means its next occurrence, including when you say “next Saturday”. Check the calendar date before saving. An advance records money received and does not initiate payment.
+- The local shortcut expects a customer, one garment, sizes, then delivery and pricing. More complex orders can use the existing multi-piece workflow. For later payments open the job for editing, dictate the advance, check the balance and save.
+
+## Regression checks
+
+Run `node --test tests/flow.test.mjs` with Node 20 or later. For the optional browser test, run Docker Compose locally and use `python tests/browser.py` with Python Playwright and Chrome installed. The test uses a fresh browser context, simulates Flow text entry and blocks external sharing. It doesn't require a Wispr Flow account.
+
 ## What the tailor and customer can do
 
 | During a fitting | After the fitting |
