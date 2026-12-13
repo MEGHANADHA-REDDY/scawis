@@ -1,4 +1,5 @@
 const copy = {
+  batchMismatch: ["Check the garment and give one colour per piece.", "దుస్తులు చూసి ప్రతి దుస్తుకి ఒక రంగు చెప్పండి.", "कपड़ा जाँचें और हर कपड़े का एक रंग बताएं।"],
   closeDialog: ["Close", "మూసివేయండి", "बंद करें"],
   ratesDone: ["Done", "పూర్తయింది", "हो गया"],
   readingFlow: ["Reading dictation…", "మాటలు చదువుతున్నాను…", "आपकी बात पढ़ रहा हूँ…"],
@@ -37,7 +38,7 @@ const copy = {
   "jobAdd": ["Add stitching job", "కుట్టు పని జోడించండి", "सिलाई का काम जोड़ें"],
   "jobsTitle": ["Stitching jobs", "కుట్టు పనులు", "सिलाई के काम"],
   "jobVoiceHelp": [
-    "Try “Blue shirt. Due 12 December. Slim fit, no chest pocket.”",
+    "Try “Two more shirts, red and violet, delivery Saturday.” You can give the date next.",
     "“నీలం షర్టు. తేదీ 12 డిసెంబర్. స్లిమ్ ఫిట్, జేబు వద్దు.” అని చెప్పండి.",
     "कहें, “नीली शर्ट। तारीख 12 दिसंबर। स्लिम फिट, जेब नहीं।”"
   ],

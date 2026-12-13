@@ -1,18 +1,6 @@
 import { readAmount, spokenSizes } from "./fitting.mjs";
-import { localDate, readJobDate } from "./jobs.mjs";
+import { deadline } from "./jobs.mjs";
 import { readPhone } from "./orders.mjs";
-
-const weekdays = [
-  "sunday ఆదివారం रविवार", "monday సోమవారం सोमवार", "tuesday మంగళవారం मंगलवार",
-  "wednesday బుధవారం बुधवार", "thursday గురువారం गुरुवार", "friday శుక్రవారం शुक्रवार", "saturday శనివారం शनिवार"
-];
-function deadline(value, today) {
-  const day = value.replace(/^(?:on |by |next |వచ్చే |अगले )/u, "");
-  const index = weekdays.findIndex(names => names.split(" ").includes(day));
-  if (index < 0) return readJobDate(day === "कल" ? "tomorrow" : day, today);
-  const offset = (index - today.getDay() + 7) % 7 || 7;
-  return localDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset));
-}
 
 const garments = {
   blouse: "blouse|బ్లౌజు?|బ్లౌజ్|ब्लाउज|ब्लाउज़",

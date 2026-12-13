@@ -5,7 +5,8 @@ import { cleanCustomerName, customerNameError, fieldsFor, fittingConfirmation, n
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
-import { localDate, makeJob, parseJobSpeech, readJobDate } from "./jobs.mjs";
+import { deadline, localDate, makeJob, parseJobSpeech, readJobDate } from "./jobs.mjs";
+import { parseBatch } from "./orders.mjs";
 import { addDemoData } from "./demo.mjs";
 import { formatPhone, garmentNames, normalizePhone, parseOrderCommand, readPhone, sharedMeasurements, whatsappLink } from "./orders.mjs";
 
@@ -565,13 +566,14 @@ function openJobEditor(fitting, job = null) {
   cancelScheduledTurn();
   clearTimeout(jobTranscriptTimer);
   if (hasOfflineVoice) primePlayback();
-  editingJob = { job };
+  const draft = !job && fitting && !fitting.savedAt ? fitting : null;
+  editingJob = { job, draft };
   pendingReuse = undefined;
   const picker = byId("job-fitting");
   byId("job-heading").textContent = t(job ? "jobEdit" : "jobAdd");
-  picker.hidden = byId("job-fitting-label").hidden = Boolean(job);
-  byId("job-customer").hidden = !job;
-  byId("job-customer").textContent = job ? `${job.customer} · ${t(job.garment)}` : "";
+  picker.hidden = byId("job-fitting-label").hidden = Boolean(job || draft);
+  byId("job-customer").hidden = !job && !draft;
+  byId("job-customer").textContent = job || draft ? `${fitting.customer} · ${t(fitting.garment)}` : "";
   picker.replaceChildren(...(job ? [] : state.saved.map(record => {
     const option = document.createElement("option");
     option.value = record.id;
@@ -588,6 +590,7 @@ function openJobEditor(fitting, job = null) {
   byId("job-title").value = details?.title ?? "";
   byId("job-due").value = details?.dueDate ?? "";
   byId("job-notes").value = details?.notes ?? "";
+  previewBatch();
   byId("job-dialog").showModal();
   transcript.focus();
 }
@@ -660,7 +663,7 @@ const statusLabels = { overdue: "jobOverdue", today: "jobToday", ready: "jobRead
 
 function renderJobs() {
   byId("add-job").hidden = !state.saved.length;
-  byId("add-current-job").hidden = !state.active?.savedAt;
+  byId("add-current-job").hidden = !!orderReview || (!state.active?.savedAt && !canOrderDraft(state.active));
   const list = byId("jobs");
   const today = localDate();
   const jobs = [...state.jobs].sort((a, b) => Number(a.ready) - Number(b.ready) ||
@@ -777,7 +780,11 @@ function closeJobEditor() {
   byId("job-dialog").close();
 }
 
-byId("add-job").addEventListener("click", () => openJobEditor(state.saved[0]));
+byId("add-job").addEventListener("click", () => {
+  const selected = state.saved.find(record => record.id === selectedSavedId);
+  const current = state.active;
+  openJobEditor(selected ?? (current?.savedAt || canOrderDraft(current) ? current : state.saved[0]));
+});
 byId("add-current-job").addEventListener("click", () => openJobEditor(state.active));
 byId("cancel-job").addEventListener("click", closeJobEditor);
 byId("job-dialog").querySelector(".dialog-close").onclick = closeJobEditor;
@@ -787,8 +794,37 @@ byId("job-dialog").addEventListener("cancel", event => {
   closeJobEditor();
 });
 
+function canOrderDraft(fitting) {
+  return fitting?.customer && normalizePhone(fitting.phone) && !fitting.pending && !missingFields(fitting).length;
+}
+
+function jobSource() {
+  return editingJob?.draft ?? state.saved.find(record => record.id === byId("job-fitting").value);
+}
+
+function previewBatch() {
+  const fitting = jobSource();
+  const batch = !editingJob?.job && parseBatch(byId("job-title").value);
+  const preview = byId("job-batch");
+  preview.textContent = "";
+  if (!batch || !fitting) return null;
+  if (batch.garment !== fitting.garment || (batch.labels.length > 1 && batch.labels.length !== batch.quantity)) {
+    preview.textContent = t("batchMismatch");
+    return { invalid: true };
+  }
+  const titles = Array.from({length:batch.quantity}, (_,i) => {
+    const label = batch.labels.length === 1 ? batch.labels[0] : batch.labels[i];
+    return [label, t(batch.garment)].filter(Boolean).join(" ");
+  });
+  preview.textContent = titles.join(" · ") + " — ₹" + Number((titles.length * defaultPrice(batch.garment)).toFixed(2));
+  return { titles };
+}
+byId("job-title").addEventListener("input", previewBatch);
+byId("job-fitting").addEventListener("change", previewBatch);
+
 byId("job-editor").addEventListener("submit", event => {
   event.preventDefault();
+  if (byId("job-transcript").value.trim()) processJobDictation(false);
   if (!editingJob || !byId("job-due").value) return;
   const details = {
     title: byId("job-title").value.trim(),
@@ -798,38 +834,54 @@ byId("job-editor").addEventListener("submit", event => {
   let created;
   if (editingJob.job) Object.assign(editingJob.job, details);
   else {
-    const fitting = state.saved.find(record => record.id === byId("job-fitting").value);
+    const fitting = jobSource();
     if (!fitting) return;
-    created = makeJob(fitting, { ...details, unitPrice: defaultPrice(fitting.garment) });
-    state.jobs.push(created);
+    const batch = previewBatch();
+    if (batch?.invalid) return;
+    if (editingJob.draft) {
+      fitting.savedAt = new Date().toISOString();
+      state.saved.unshift(fitting);
+    }
+    const orderId = crypto.randomUUID();
+    created = (batch?.titles ?? [details.title]).map(title => makeJob(fitting, {
+      ...details, title, orderId, quantity: batch ? 1 : fitting.quantity ?? 1, unitPrice: defaultPrice(fitting.garment)
+    }));
+    state.jobs.push(...created);
     delete fitting.jobDraft;
     if (state.active?.id === fitting.id) delete state.active.jobDraft;
   }
   closeJobEditor();
   persist();
-  renderJobs();
-  if (created && storageAvailable) notifyCustomer([created], false);
+  render();
+  if (created && storageAvailable) notifyCustomer(created, false);
   say(localizedReply("jobSaved"));
   showToast(t("jobSaved"));
 });
 
-function processJobDictation() {
+function processJobDictation(allowSave = true) {
   clearTimeout(jobTranscriptTimer);
   const field = byId("job-transcript");
   const transcript = field.value.trim();
   if (!editingJob || !transcript) return;
-  if (/^(?:save job|పని సేవ్ చేయండి|काम सेव करें)[.!?।]*$/iu.test(transcript)) {
+  if (/^(?:save(?: job| order| it)?|సేవ్|పని సేవ్ చేయండి|सेव|काम सेव करें)[.!?।]*$/iu.test(transcript)) {
     field.value = "";
-    byId("job-editor").requestSubmit();
+    if (allowSave) byId("job-editor").requestSubmit();
     return;
   }
-  const job = parseJobSpeech(transcript);
+  const parsed = parseJobSpeech(transcript);
+  const job = parsed ?? { dueDate: deadline(transcript.replace(/[.!।]+$/u,"")) };
+  if (!parsed && !job.dueDate) job.title = transcript;
   if (job?.title) byId("job-title").value = job.title.slice(0, 80);
-  if (job) byId("job-due").value = job.dueDate;
+  if (parsed || job.dueDate) byId("job-due").value = job.dueDate;
   if (job?.notes) byId("job-notes").value = job.notes.slice(0, 500);
-  const reply = localizedReply(job?.dueDate ? "jobReview" : "jobDateHelp");
+  const batch = previewBatch();
+  const reply = localizedReply(byId("job-due").value ? "jobReview" : "jobDateHelp");
   byId("job-feedback").textContent = replyText(reply);
-  if (job?.dueDate) field.value = "";
+  field.value = "";
+  if (batch) {
+    const summary = byId("job-batch").textContent;
+    say(join3(say3(summary, summary, summary), reply));
+  }
 }
 
 function scheduleJobDictation(event) {
@@ -1235,7 +1287,10 @@ byId("order-review-form").addEventListener("submit", event => {
       values: Object.fromEntries(Object.entries(values).filter(([, input]) => input.value !== "")
         .map(([id, input]) => [id, Number(input.value)]))
     };
-    if (existingJob?.fittingId) fitting.id = existingJob.fittingId;
+    // Editing one colour must not replace the fitting shared by other pieces.
+    if (existingJob?.fittingId && !state.jobs.some(j => j.id !== existingJob.id && j.fittingId === existingJob.fittingId)) {
+      fitting.id = existingJob.fittingId;
+    }
     fittings.push(fitting);
     const job = makeJob(fitting, { title: title.value.trim(), dueDate: dueDate.value, notes: notes.value.trim(), transcript });
     job.orderId = orderId;
@@ -1251,7 +1306,7 @@ byId("order-review-form").addEventListener("submit", event => {
   const keepDraft = existingJob && state.active && !state.active.savedAt;
   const completed = { ...state, active: keepDraft ? state.active : fittings.at(-1),
     garment: keepDraft ? state.garment : fittings.at(-1).garment,
-    saved: [...fittings, ...state.saved.filter(fitting => fitting.id !== existingJob?.fittingId)],
+    saved: [...fittings, ...state.saved.filter(record => !fittings.some(fitting => fitting.id === record.id))],
     jobs: [...state.jobs.filter(job => job.id !== existingJob?.id), ...jobs]
   };
   try {
@@ -1547,6 +1602,17 @@ async function submitTurn(transcript) {
   const beforeSave = saveEnding ? transcript.slice(0, saveEnding.index).trim() : transcript;
   const shouldSave = Boolean(saveEnding) && !/(?:don['’]?t|do not|never|should I|can I|मत|नहीं|mat|nahi|nahin)\s*$/iu.test(beforeSave);
   if (checkOrderByVoice(transcript)) return;
+  if (!orderReview && !pendingReuse) {
+    const source = orderSource();
+    if (source && (source.savedAt || canOrderDraft(source)) &&
+        parseBatch(parseJobSpeech(beforeSave)?.title || beforeSave)) {
+      input.value = "";
+      openJobEditor(source);
+      byId("job-transcript").value = beforeSave;
+      processJobDictation();
+      return;
+    }
+  }
   if (renameByVoice(beforeSave.replace(/[,;]\s*$/u, ""))) {
     if (shouldSave && orderReview) byId("order-review-form").requestSubmit();
     return;

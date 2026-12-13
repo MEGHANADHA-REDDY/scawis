@@ -73,6 +73,24 @@ function normalize(text) {
 const count = word => word ? numbers.get(word.toLowerCase()) : undefined;
 const garment = word => garmentOf.get(word.toLowerCase());
 
+// Match a fresh batch, never add the old fitting's quantity to it.
+const batch = new RegExp("^(?:(?:i want|client wants|customer wants|add|make|another|ఇంకా)\\s+)?" +
+  NUM + "\\s+(?:(more|extra|additional|और)\\s+)?" + GARMENT + "(?=$|[\\s,:.-])(.*)$", "iu");
+
+export function parseBatch(title) {
+  const match = batch.exec(title.trim().replace(/[.!।]+$/u,""));
+  if (!match) return null;
+  const quantity = count(match[1]);
+  const labels = match[4].replace(/^[\s,.:–—-]+|[\s,.:]+$/gu,"")
+    .replace(/^(?:in|colou?rs?)\s+/iu,"")
+    .split(/\s*(?:[,;&]|\band\b|మరియు|और)\s*/iu)
+    .map(s => s.trim().replace(/^(?:one|1|एक|ఒక)\s+/iu,"").replace(/\bvoilet\b/iu,"violet"))
+    .filter(Boolean);
+  if (!match[2] && !labels.length) return null;
+  if (labels.some(s => /\d|\b(?:measurements?|price|advance|waist|chest|sleeve|length|phone)\b/iu.test(s))) return null;
+  return { garment: garment(match[3]), quantity, labels };
+}
+
 export function parseOrderCommand(transcript) {
   const text = normalize(transcript);
   if (!text) return null;

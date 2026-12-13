@@ -256,6 +256,8 @@ dl { margin: 1.1rem 0 0; }
 .review-measurements { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
 #order-review-form > .name-actions { margin-top: .75rem; }
 #job-editor { margin: .8rem 0 0; }
+#job-batch:empty { display:none; }
+#job-batch:not(:empty) { padding:.65rem; border-radius:12px; background:var(--sage-soft); font-weight:600; overflow-wrap:anywhere; }
 #job-editor .name-actions { position: sticky; bottom: 0; padding-block: .45rem; background: var(--paper); }
 #job-editor select { min-height: 44px; width: 100%; padding: .5rem .75rem; font: inherit; color: inherit; background: white; border: 1.5px solid var(--line); border-radius: 12px; }
 #job-feedback:empty { display: none; }

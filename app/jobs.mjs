@@ -56,9 +56,22 @@ export function readJobDate(input, today = new Date()) {
   return dateKey(currentYear + 1, Number(month), Number(day));
 }
 
+const weekdays = [
+  "sunday ఆదివారం रविवार", "monday సోమవారం सोमवार", "tuesday మంగళవారం मंगलवार",
+  "wednesday బుధవారం बुधवार", "thursday గురువారం गुरुवार", "friday శుక్రవారం शुक्रवार", "saturday శనివారం शनिवार"
+];
+export function deadline(input, today = new Date()) {
+  const value = input.trim().toLowerCase();
+  const day = value.replace(/^(?:on |by |next |వచ్చే |अगले )/u, "");
+  const index = weekdays.findIndex(names => names.split(" ").includes(day));
+  if (index < 0) return readJobDate(day === "कल" ? "tomorrow" : day, today);
+  const offset = (index - today.getDay() + 7) % 7 || 7;
+  return localDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset));
+}
+
 export function parseJobSpeech(transcript, today) {
-  const start = transcript.trim().match(/^(.*?)\b(?:due(?: date)?|deadline|pickup(?: date)?)\s*[:]?\s+/iu) ??
-    transcript.trim().match(/^(.*?)\s*(?:తేదీ|డెడ్‌లైన్|तक चाहिए|डेडलाइन|तारीख)\s*[:]?\s+/u);
+  const start = transcript.trim().match(/^(.*?)\b(?:due(?: date)?|delivery(?: date)?|deadline|pickup(?: date)?)\s*[:]?\s+/iu) ??
+    transcript.trim().match(/^(.*?)\s*(?:తేదీ|డెలివరీ|डिलीवरी|డెడ్‌లైన్|तक चाहिए|डेडलाइन|तारीख)\s*[:]?\s+/u);
   if (!start) return null;
   const rest = transcript.trim().slice(start[0].length);
   const notesMarker = /(?:[.!?।,]\s*|\s+)(?:notes?|instructions?|గమనిక|సూచనలు|नोट|निर्देश)\s*[:]?\s+/iu;
@@ -66,7 +79,7 @@ export function parseJobSpeech(transcript, today) {
   const due = (separator ? rest.slice(0, separator.index) : rest).trim();
   return {
     title: start[1].replace(/^[\s,:.!?।]+|[\s,:.!?।]+$/gu, "").trim(),
-    dueDate: readJobDate(due, today),
+    dueDate: deadline(due, today),
     notes: separator ? rest.slice(separator.index + separator[0].length).trim() : ""
   };
 }
