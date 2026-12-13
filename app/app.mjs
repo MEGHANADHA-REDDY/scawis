@@ -5,7 +5,7 @@ import { cleanCustomerName, customerNameError, fieldsFor, fittingConfirmation, n
 import { fieldText, languages, uiText } from "./language.mjs";
 import { cancelPlayback, primePlayback, speakOffline } from "./playback.mjs";
 import { findFittings, fittingLookup, fittingOption, historyNeedsChoice, isFittingReuseCommand } from "./history.mjs";
-import { deadline, localDate, makeJob, parseJobSpeech, readJobDate } from "./jobs.mjs";
+import { deadline, localDate, makeJob, numberedJobPieces, parseJobSpeech, readJobDate } from "./jobs.mjs";
 import { parseBatch } from "./orders.mjs";
 import { addDemoData } from "./demo.mjs";
 import { formatPhone, garmentNames, normalizePhone, parseOrderCommand, readPhone, sharedMeasurements, whatsappLink } from "./orders.mjs";
@@ -563,7 +563,8 @@ function openJobEditor(fitting, job = null) {
   clearTimeout(jobTranscriptTimer);
   if (hasOfflineVoice) primePlayback();
   const draft = !job && fitting && !fitting.savedAt ? fitting : null;
-  editingJob = { job, draft };
+  editingJob = { job, draft, extraPieces: [] };
+  byId("extra-job-pieces").replaceChildren();
   pendingReuse = undefined;
   const picker = byId("job-fitting");
   byId("job-heading").textContent = t(job ? "jobEdit" : "jobAdd");
@@ -801,7 +802,7 @@ function jobSource() {
 
 function previewBatch() {
   const fitting = jobSource();
-  const batch = !editingJob?.job && parseBatch(byId("job-title").value);
+  const batch = !editingJob?.extraPieces.length && !editingJob?.job && parseBatch(byId("job-title").value);
   const preview = byId("job-batch");
   preview.textContent = "";
   if (!batch || !fitting) return null;
@@ -840,8 +841,11 @@ byId("job-editor").addEventListener("submit", event => {
       state.saved.unshift(fitting);
     }
     const orderId = crypto.randomUUID();
-    created = (batch?.titles ?? [details.title]).map(title => makeJob(fitting, {
-      ...details, title, orderId, quantity: batch ? 1 : fitting.quantity ?? 1, unitPrice: defaultPrice(fitting.garment)
+    const pieces = batch ? batch.titles.map(title => ({ ...details, title })) : [details, ...editingJob.extraPieces.map(fields => ({
+      title: fields.title.value.trim(), notes: fields.notes.value.trim(), dueDate: fields.dueDate.value
+    }))];
+    created = pieces.map(piece => makeJob(fitting, {
+      ...piece, orderId, quantity: batch || pieces.length > 1 ? 1 : fitting.quantity ?? 1, unitPrice: defaultPrice(fitting.garment)
     }));
     state.jobs.push(...created);
     delete fitting.jobDraft;
@@ -861,6 +865,38 @@ function processJobDictation(allowSave = true) {
   const transcript = field.value.trim();
   if (!editingJob || !transcript) return;
   if (/^(?:save(?: job| order| it)?|సేవ్|పని సేవ్ చేయండి|सेव|काम सेव करें)[.!?।]*$/iu.test(transcript)) {
+    field.value = "";
+    if (allowSave) byId("job-editor").requestSubmit();
+    return;
+  }
+  const invoiceCommand = /(?:^|[\s.,;])(?:please\s+)?send\s+(?:the\s+)?invoice(?:\s+to\s+(?:the\s+)?customer)?[.!\s]*$/iu;
+  const wantsInvoice = invoiceCommand.test(transcript);
+  const description = transcript.replace(invoiceCommand, "").trim();
+  const pieces = !editingJob.job && numberedJobPieces(description);
+  if (pieces) {
+    const [first, ...others] = pieces;
+    byId("job-title").value = first.title;
+    byId("job-due").value = first.dueDate;
+    byId("job-notes").value = first.notes;
+    const container = byId("extra-job-pieces");
+    container.replaceChildren();
+    editingJob.extraPieces = others.map(piece => {
+      const section = document.createElement("fieldset");
+      container.append(section);
+      return {
+        title: reviewInput(section, t("jobItem"), piece.title, { required: true, maxLength: 80 }),
+        dueDate: reviewInput(section, t("jobDue"), piece.dueDate, { type: "date", required: true }),
+        notes: reviewInput(section, t("jobNotes"), piece.notes, { type: "textarea", maxLength: 500 })
+      };
+    });
+    previewBatch();
+    field.value = "";
+    const complete = pieces.every(piece => piece.dueDate);
+    if (wantsInvoice && complete && allowSave) byId("job-editor").requestSubmit();
+    else say(localizedReply(complete ? "jobReview" : "jobDateHelp"));
+    return;
+  }
+  if (wantsInvoice && !description) {
     field.value = "";
     if (allowSave) byId("job-editor").requestSubmit();
     return;

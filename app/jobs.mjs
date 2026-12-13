@@ -29,6 +29,7 @@ export function readJobDate(input, today = new Date()) {
   const value = input.normalize("NFC").toLowerCase().trim()
     .replace(/[०-९౦-౯]/gu, digit => String(digit.codePointAt(0) - (digit >= "౦" ? 0xC66 : 0x966)))
     .replace(/^(?:on|by|the)\s+/u, "")
+    .replace(/\s+of\s+/gu, " ")
     .replace(/\s*,\s*/gu, " ");
   if (["today", "आज", "ఈరోజు", "ఈ రోజు"].includes(value)) return localDate(today);
   if (["tomorrow", "రేపు"].includes(value)) {
@@ -70,7 +71,7 @@ export function deadline(input, today = new Date()) {
 }
 
 export function parseJobSpeech(transcript, today) {
-  const start = transcript.trim().match(/^(.*?)\b(?:due(?: date)?|delivery(?: date)?|deadline|pickup(?: date)?)\s*[:]?\s+/iu) ??
+  const start = transcript.trim().match(/^(.*?)\b(?:due(?: date)?|delivery(?: due)?(?: date)?|deadline|pickup(?: date)?)\s*[:]?\s+/iu) ??
     transcript.trim().match(/^(.*?)\s*(?:తేదీ|డెలివరీ|डिलीवरी|డెడ్‌లైన్|तक चाहिए|डेडलाइन|तारीख)\s*[:]?\s+/u);
   if (!start) return null;
   const rest = transcript.trim().slice(start[0].length);
@@ -79,9 +80,22 @@ export function parseJobSpeech(transcript, today) {
   const due = (separator ? rest.slice(0, separator.index) : rest).trim();
   return {
     title: start[1].replace(/^[\s,:.!?।]+|[\s,:.!?।]+$/gu, "").trim(),
-    dueDate: deadline(due, today),
+    dueDate: deadline(due.replace(/^is\s+/iu, ""), today),
     notes: separator ? rest.slice(separator.index + separator[0].length).trim() : ""
   };
+}
+
+// Wispr may flatten a numbered list into a single line.
+export function numberedJobPieces(text) {
+  const parts = text.split(/(?:^|\s)\d{1,2}[.)]\s+(?=(?:an?\s+)?[a-z])/iu);
+  if (parts.length < 3) return null;
+  return parts.slice(1).map(part => {
+    const parsed = parseJobSpeech(part);
+    const description = (parsed?.title || part).replace(/[,\s]*(?:and\s+)?(?:the\s+)?$/iu, "");
+    const [name, notes = ""] = description.split(/,?\s+(?:which\s+should\s+have|should\s+have|with)\s+/iu, 2);
+    const title = name.replace(/^an?\s+/iu, "").replace(/\s+colou?r\s+/iu, " ").trim();
+    return { title, notes: [notes, parsed?.notes].filter(Boolean).join(". "), dueDate: parsed?.dueDate || "" };
+  });
 }
 
 export function makeJob(fitting, details) {
