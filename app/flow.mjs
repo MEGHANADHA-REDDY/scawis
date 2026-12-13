@@ -18,7 +18,6 @@ export function flowOrder(text, current, today = new Date()) {
   const phone = readPhone(text);
   const source = phone?.rest ?? text;
   const parts = [...source.matchAll(cues)];
-  if (!current && !parts.length) return null;
   if (/(?:\bdon't\b|\bdo not\b|\bnever\b|मत करो|వద్దు)/iu.test(text)) return invalid;
   let sizes = clean(source.slice(0, parts[0]?.index));
   let name, garment = current?.garment;

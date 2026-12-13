@@ -87,6 +87,9 @@ export function parseBatch(title) {
     .map(s => s.trim().replace(/^(?:one|1|एक|ఒక)\s+/iu,"").replace(/\bvoilet\b/iu,"violet"))
     .filter(Boolean);
   if (!match[2] && !labels.length) return null;
+  // "red blue and green" for three pieces: split the run-together colours.
+  const words = labels.flatMap(label => label.split(/\s+/u));
+  if (labels.length > 1 && labels.length !== quantity && words.length === quantity) labels.splice(0, labels.length, ...words);
   if (labels.some(s => /\d|\b(?:measurements?|price|advance|waist|chest|sleeve|length|phone)\b/iu.test(s))) return null;
   return { garment: garment(match[3]), quantity, labels };
 }

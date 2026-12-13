@@ -262,6 +262,7 @@ function renderHistory() {
       selectedSavedId = fitting.id;
       if (orderReview) closeReview();
       showTurn(copySavedFitting(fitting));
+      state.active.replaces = fitting.id;
     });
     const edit = document.createElement("button");
     edit.type = "button";
@@ -1126,20 +1127,26 @@ function reviewInput(parent, labelText, value, attributes = {}) {
   return field;
 }
 
+// Usual adult ranges in inches; a number outside them is almost always a dictation slip ("chest 4").
+const sensibleInches = { neck: [10, 25], shoulder: [10, 26], bust: [20, 70], waist: [18, 70], sleeve: [3, 36],
+  length: [8, 50], cuff: [5, 16], seat: [25, 70], thigh: [12, 45], inseam: [15, 45], outseam: [25, 55], opening: [7, 30] };
+const oddSize = (id, value) => { const [low, high] = sensibleInches[id] ?? [1, 100]; return value < low || value > high; };
+
 function measurementReadback(pieces) {
   function summary(language) {
     const unit = {en: "inches", te: "అంగుళాలు", hi: "इंच"}[language];
-    const seen = new Set();
-    const lines = [];
+    // Pieces with the same measurements are read once: "red shirt, blue shirt. Neck 15, ..."
+    const groups = new Map();
     for (const piece of pieces) {
       const values = fieldsFor(piece.garment).filter(f => Number.isFinite(piece.values[f.id]))
         .map(f => fieldText(f, language) + " " + piece.values[f.id]);
+      if (!values.length) continue;
       const key = JSON.stringify([piece.garment, values]);
-      if (!values.length || seen.has(key)) continue;
-      seen.add(key);
-      lines.push((piece.title || uiText(piece.garment, language)) + ". " + values.join(", ") + " " + unit + ".");
+      if (!groups.has(key)) groups.set(key, { titles: [], values });
+      groups.get(key).titles.push(piece.title || uiText(piece.garment, language));
     }
-    return lines.join(" ");
+    return [...groups.values()].map(({ titles, values }) =>
+      [...new Set(titles)].join(", ") + ". " + values.join(", ") + " " + unit + ".").join(" ");
   }
   return say3(summary("en"), summary("te"), summary("hi"));
 }
@@ -1168,7 +1175,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   root.replaceChildren();
   byId("order-review-status").textContent = unclear.length
     ? "Check these details: " + unclear.join(", ")
-    : "Blank measurements can be completed later from Stitching jobs.";
+    : "Every measurement and the delivery date are needed before saving.";
   byId("order-review-transcript").textContent = transcript;
   const customer = reviewInput(root, t("customer"), name, { required: true, maxLength: 60 });
   const mobile = reviewInput(root, t("mobileFlow"), phone, { type: "tel", maxLength: 32 });
@@ -1200,6 +1207,9 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     shared.set(key, values);
     const missing = fieldsFor(piece.garment).filter(f => piece.values[f.id] == null);
     if (missing.length) gaps.push(t(piece.garment) + ": " + missing.map(f => fieldText(f, lang)).join(", "));
+    const odd = fieldsFor(piece.garment).filter(f => piece.values[f.id] != null && oddSize(f.id, piece.values[f.id]));
+    if (odd.length) gaps.push(replyText(say3("check ", "సరిచూడండి ", "जाँचें ")) +
+      odd.map(f => fieldText(f, lang) + " " + piece.values[f.id]).join(", "));
     return { garment: piece.garment, title, dueDate, notes, price, values };
   });
   const selected = Math.min(orderReview?.selected || 0, editors.length - 1);
@@ -1263,10 +1273,10 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
   }
   if (!name) gaps.unshift(replyText(say3("Customer name", "కస్టమర్ పేరు", "ग्राहक का नाम")));
   const details = [...gaps, ...unclear].join(". ");
-  const bill = byId("receipt").textContent;
-  const readback = join3(measurementReadback(pieces), say3(bill,bill,bill));
-  const check = details ? join3(readback, say3("Please check: " + details, "ఈ వివరాలు చూసుకోండి. " + details, "ये जानकारी जाँचें। " + details)) : readback;
-  const reply = join3(check, phone ? localizedReply("confirmOrder") : phoneRequired());
+  // The price stays on the card and invoice; reading it aloud after every change is noise.
+  const readback = replyText(measurementReadback(pieces)).trim() ? measurementReadback(pieces) : null;
+  const check = details ? join3(readback, say3("Still needed: " + details + ".", "ఇంకా చెప్పాల్సినవి: " + details + ".", "अभी बाकी है: " + details + "।")) : readback;
+  const reply = details ? check : join3(check, phone ? localizedReply("confirmOrder") : phoneRequired());
   if (replyText(reply)) {
     byId("order-review-status").textContent = replyText(reply);
     say(reply);
@@ -1281,18 +1291,45 @@ function closeReview() {
   byId("piece-switch").replaceChildren();
   render();
 }
+byId("order-review-form").noValidate = true;
 byId("order-review-form").addEventListener("submit", event => {
   event.preventDefault();
   if (!orderReview) return;
   const { customer, mobile, editors, existingJob, transcript } = orderReview;
   const name = cleanCustomerName(customer.value);
-  const error = customerNameError(name);
+  const error = name ? customerNameError(name) : say3("Say the customer's name.", "కస్టమర్ పేరు చెప్పండి.", "ग्राहक का नाम बोलें।");
   const phone = normalizePhone(mobile.value);
   if (error || !phone) {
     mobile.parentElement.hidden = false;
+    if (error) customer.parentElement.hidden = false;
     const reply = error || phoneRequired();
     byId("order-review-status").textContent = replyText(reply);
     say(reply);
+    return;
+  }
+  const incomplete = editors.map(editor => [editor, fieldsFor(editor.garment).filter(f => !editor.values[f.id]?.value)])
+    .find(([, missing]) => missing.length);
+  const odd = !incomplete && editors.flatMap(editor => fieldsFor(editor.garment)
+    .filter(f => oddSize(f.id, Number(editor.values[f.id].value))).map(f => [editor, f]))[0];
+  if (odd) {
+    const [editor, field] = odd;
+    const size = editor.values[field.id].value;
+    const reply = say3(`${fieldText(field, "en")} ${size} inches looks wrong. Say the ${fieldText(field, "en").toLowerCase()} again.`,
+      `${fieldText(field, "te")} ${size} అంగుళాలు సరిగా లేదు. మళ్లీ చెప్పండి.`, `${fieldText(field, "hi")} ${size} इंच सही नहीं लगता। फिर से बोलें।`);
+    byId("order-review-status").textContent = replyText(reply);
+    say(reply);
+    input.focus();
+    return;
+  }
+  if (incomplete) {
+    const [editor, missing] = incomplete;
+    const item = editor.title.value || t(editor.garment);
+    const list = language => missing.map(f => fieldText(f, language)).join(", ");
+    const reply = say3("Still needed for " + item + ": " + list("en") + ".",
+      item + " కోసం ఇంకా కావాలి: " + list("te") + ".", item + " के लिए अभी बाकी: " + list("hi") + "।");
+    byId("order-review-status").textContent = replyText(reply);
+    say(reply);
+    input.focus();
     return;
   }
   const missingDeadline = editors.find(editor => !editor.dueDate.value);
@@ -1308,8 +1345,10 @@ byId("order-review-form").addEventListener("submit", event => {
   const savedAt = new Date().toISOString();
   const fittings = [];
   const orderId = existingJob?.orderId || crypto.randomUUID();
+  // Pieces dictated with the same measurements share one card, so three shirts make one "Ravi" card.
+  const sharedFittings = new Map();
   const jobs = editors.map(({ garment, title, dueDate, notes, values, price }) => {
-    const fitting = {
+    const fitting = sharedFittings.get(values) ?? {
       ...newFitting(garment),
       customer: name, phone, savedAt,
       values: Object.fromEntries(Object.entries(values).filter(([, input]) => input.value !== "")
@@ -1319,7 +1358,10 @@ byId("order-review-form").addEventListener("submit", event => {
     if (existingJob?.fittingId && !state.jobs.some(j => j.id !== existingJob.id && j.fittingId === existingJob.fittingId)) {
       fitting.id = existingJob.fittingId;
     }
-    fittings.push(fitting);
+    if (!sharedFittings.has(values)) {
+      sharedFittings.set(values, fitting);
+      fittings.push(fitting);
+    }
     const job = makeJob(fitting, { title: title.value.trim(), dueDate: dueDate.value, notes: notes.value.trim(), transcript });
     job.orderId = orderId;
     job.unitPrice = Number(price.value);
@@ -1435,6 +1477,9 @@ async function extractTurn(transcript, active, previousActive, current, correcti
     const old = current.editors[i];
     if (old?.garment === piece.garment) {
       piece.unitPrice ??= Number(old.price.value);
+    } else if (old) {
+      const before = reviewPiece(old).values;
+      for (const field of sharedMeasurements(old.garment, piece.garment, before)) piece.values[field.id] ??= before[field.id];
     }
   });
   openOrderReview({ name: name || active.customer, phone: phone || (sameCustomer ? active.phone : ""),
@@ -1550,7 +1595,8 @@ async function answerCardQuestion(question) {
       answer = selected.map(p => {
         let detail;
         if (topic === "price") detail = priced(p) ? money(Number(p.price)) : missing;
-        else if (topic === "deadline") detail = p.dueDate || missing;
+        else if (topic === "deadline") detail = p.dueDate
+          ? new Date(p.dueDate + "T12:00:00").toLocaleDateString(`${lang}-IN`, { dateStyle: "medium" }) : missing;
         else if (topic === "measurement") {
           const fields = fieldsFor(p.garment).filter(f => field == null || f.id === field);
           if (!fields.length) throw Error();
@@ -1589,30 +1635,107 @@ function undoTurn() {
     previousDraft = undefined;
     persist();
     showTurn(localizedReply("undone"));
-  } else showTurn(localizedReply("retryFlow"));
+  } else showTurn(say3("Nothing to undo.", "వెనక్కి తీసుకోవడానికి ఏమీ లేదు.", "वापस लेने के लिए कुछ नहीं है।"));
+}
+
+// "3 shirts, red, blue and green, delivery Saturday" on an open single-piece order:
+// the same measurements, one piece per colour.
+function multiplyPiece(text, old) {
+  const job = parseJobSpeech(text);
+  const batch = parseBatch(job?.title || text.replace(/[.!।]+$/u, ""));
+  if (!batch || batch.garment !== old.garment) return false;
+  if (batch.labels.length > 1 && batch.labels.length !== batch.quantity) return false;
+  const current = orderReview;
+  const titles = Array.from({length: batch.quantity}, (_, i) =>
+    [batch.labels.length === 1 ? batch.labels[0] : batch.labels[i], t(batch.garment)].filter(Boolean).join(" "));
+  const more = /\b(?:more|another|extra)\b|ఇంకా|ఇంకో|और/iu.test(text);
+  const pieces = [...(more ? [old] : []), ...titles.map(title => ({
+    ...old, title, quantity: 1, dueDate: job?.dueDate || old.dueDate, notes: job?.notes || old.notes
+  }))];
+  const previous = {name: current.customer.value, phone: current.mobile.value, pieces: [old],
+    transcript: current.transcript, existingJob: current.existingJob};
+  input.value = "";
+  openOrderReview({name: previous.name, phone: previous.phone, pieces,
+    transcript: [previous.transcript, text].filter(Boolean).join("\n")});
+  orderReview.previous = previous;
+  return true;
 }
 
 function localFlow(text) {
   const current = orderReview;
-  if (current && current.editors.length !== 1) return false;
+  // A new customer's order while another is open would overwrite it: ask to save or cancel first.
+  const fresh = current && flowOrder(text, null);
+  const openName = current?.customer.value.trim();
+  if (fresh && !fresh.invalid && fresh.name && openName && fresh.name.toLowerCase() !== openName.toLowerCase()) {
+    showTurn(say3(`${openName}'s order is not saved yet. Say save, or say cancel, then start ${fresh.name}'s order.`,
+      `${openName} ఆర్డర్ ఇంకా సేవ్ కాలేదు. సేవ్ అనండి లేదా రద్దు అనండి, తర్వాత ${fresh.name} ఆర్డర్ చెప్పండి.`,
+      `${openName} का ऑर्डर अभी सेव नहीं हुआ। सेव या रद्द बोलें, फिर ${fresh.name} का ऑर्डर बताएं।`));
+    return true;
+  }
+  if (fresh && !fresh.invalid && fresh.name && !openName && current.editors.length === 1) {
+    const old = reviewPiece(current.editors[0]);
+    const kept = Object.fromEntries(sharedMeasurements(old.garment, fresh.garment, old.values).map(f => [f.id, old.values[f.id]]));
+    const previous = {name: "", phone: current.mobile.value, pieces: [old], transcript: current.transcript};
+    input.value = "";
+    openOrderReview({name: fresh.name, phone: fresh.phone || previous.phone, transcript: [previous.transcript, text].filter(Boolean).join("\n"),
+      pieces: [{...old, garment: fresh.garment, title: fresh.garment === old.garment ? old.title : "",
+        dueDate: fresh.dueDate || old.dueDate, unitPrice: fresh.unitPrice ?? (fresh.garment === old.garment ? old.unitPrice : undefined),
+        values: {...kept, ...fresh.values}}]});
+    orderReview.previous = previous;
+    return "changed";
+  }
+  if (current && current.editors.length !== 1) return sharedEdit(text, current);
   const active = state.active;
   const draft = !current && active && !active.savedAt ? active : null;
   const old = current && reviewPiece(current.editors[0]);
+  if (current && multiplyPiece(text, old)) return "changed";
   const change = flowOrder(text, old);
   if (!change) return false;
-  if (change.invalid || (draft && (draft.customer || Object.keys(draft.values).length) &&
-      (draft.garment !== change.garment || (draft.customer && draft.customer.toLowerCase() !== change.name.toLowerCase())))) {
+  // Sentences the quick parser can't read (several pieces, colours) go to the AI when it is on.
+  if (change.invalid && aiEnabled) return false;
+  if (change.invalid || (draft?.customer && change.name && draft.customer.toLowerCase() !== change.name.toLowerCase())) {
     showTurn(localizedReply("retryFlow"));
     return true;
   }
-  const piece = {...old, ...change, values: {...(old || draft)?.values, ...change.values}};
+  // Measurements said before the name carry into the order when they fit the garment.
+  const carried = draft ? Object.fromEntries(Object.entries(draft.values)
+    .filter(([id]) => fieldsFor(change.garment).some(f => f.id === id))) : {};
+  const piece = {...old, ...change, values: {...(old?.values ?? carried), ...change.values}};
   const previous = current && {name: current.customer.value, phone: current.mobile.value, pieces: [old],
     transcript: current.transcript, existingJob: current.existingJob};
   input.value = "";
-  openOrderReview({name: change.name || previous?.name, phone: change.phone || previous?.phone || draft?.phone,
+  openOrderReview({name: change.name || previous?.name || draft?.customer, phone: change.phone || previous?.phone || draft?.phone,
     pieces:[piece], existingJob: current?.existingJob, transcript: [previous?.transcript, text].filter(Boolean).join("\n")});
   orderReview.previous = previous;
-  return true;
+  return "changed";
+}
+
+// Saving changed sizes updates the original card and its unfinished jobs.
+function replaceSavedCard(edited) {
+  const index = state.saved.findIndex(record => record.id === edited.replaces);
+  delete edited.replaces;
+  if (index < 0) return;
+  edited.id = state.saved[index].id;
+  state.saved[index] = edited;
+  for (const job of state.jobs) if (job.fittingId === edited.id && !job.ready) job.values = { ...edited.values };
+}
+
+// Several pieces cut from one set of measurements: "waist 38" or "delivery Monday" applies to all of them.
+function sharedEdit(text, current) {
+  const { editors } = current;
+  if (!editors.every(e => e.garment === editors[0].garment && e.values === editors[0].values)) return false;
+  const pieces = editors.map(reviewPiece);
+  const change = flowOrder(text, pieces[0]);
+  if (!change || change.invalid || change.name) return false;
+  const previous = {name: current.customer.value, phone: current.mobile.value, pieces,
+    transcript: current.transcript, existingJob: current.existingJob};
+  input.value = "";
+  openOrderReview({name: previous.name, phone: change.phone || previous.phone, existingJob: current.existingJob,
+    transcript: [previous.transcript, text].filter(Boolean).join("\n"),
+    pieces: pieces.map(piece => ({...piece, ...(change.dueDate && {dueDate: change.dueDate}),
+      ...(change.unitPrice != null && {unitPrice: change.unitPrice}), values: {...piece.values, ...change.values}}))});
+  orderReview.previous = previous;
+  return "changed";
 }
 
 async function submitTurn(transcript) {
@@ -1664,6 +1787,7 @@ async function submitTurn(transcript) {
     }
     if (shouldSave) {
       const reply = runTurn(edited, "done", lang);
+      if (edited.savedAt) replaceSavedCard(edited);
       if (edited.savedAt) delete edited.editingSizes;
       persistFitting();
       return showTurn(reply);
@@ -1678,7 +1802,15 @@ async function submitTurn(transcript) {
     return;
   }
   const spoken = (shouldSave ? beforeSave : transcript).trim();
-  if (spoken && localFlow(spoken)) return;
+  if (orderReview && /^(?:cancel|cancel (?:the |this )?order|stop|रद्द(?: करो| कर दो)?|cancel karo|రద్దు(?: చేయి| చెయ్యి)?|క్యాన్సిల్(?: చేయి)?)$/iu.test(command)) {
+    closeReview();
+    return showTurn(say3("Order cancelled. Nothing was saved.", "ఆర్డర్ రద్దు చేశాను. ఏదీ సేవ్ కాలేదు.", "ऑर्डर रद्द कर दिया। कुछ सेव नहीं हुआ।"));
+  }
+  const local = spoken && localFlow(spoken);
+  if (local) {
+    if (local === "changed" && shouldSave && orderReview) byId("order-review-form").requestSubmit();
+    return;
+  }
   if (!orderReview && state.active && !state.active.savedAt &&
       /(?:\bincrease\b|\breduce\b|\bdecrease\b|పెంచు|తగ్గించు|बढ़ा|घटा|कम कर)/iu.test(spoken)) {
     const sizes = spokenSizes(spoken, state.active.garment, state.active.values);
@@ -1695,6 +1827,11 @@ async function submitTurn(transcript) {
     }
     const current = orderReview;
     const heardPhone = readPhone(beforeSave) || (/^[+\d०-९౦-౯\s.-]+$/u.test(beforeSave) && readPhone("phone " + beforeSave));
+    if (heardPhone && !heardPhone.phone && !heardPhone.rest) {
+      input.value = "";
+      return showTurn(say3(`${heardPhone.raw} is not a 10-digit mobile number. Say it again.`,
+        `${heardPhone.raw} 10 అంకెల మొబైల్ నంబర్ కాదు. మళ్లీ చెప్పండి.`, `${heardPhone.raw} 10 अंकों का मोबाइल नंबर नहीं है। फिर से बोलें।`));
+    }
     if (heardPhone?.phone && !heardPhone.rest) {
       current.mobile.value = heardPhone.phone;
       current.mobile.parentElement.hidden = true;
@@ -1719,7 +1856,11 @@ async function submitTurn(transcript) {
       if (!updated) throw new Error("Incomplete correction");
       if (shouldSave && orderReview) byId("order-review-form").requestSubmit();
     } catch {
-      byId("order-review-status").textContent = "Could not apply the correction. Retry or edit the card.";
+      const reply = say3("I couldn't apply that. Say it again, one change at a time, or edit the card.",
+        "ఆ మార్పు చేయలేకపోయాను. ఒక్కో మార్పు మళ్లీ చెప్పండి, లేదా కార్డులో సరిచేయండి.",
+        "वह बदलाव नहीं कर पाया। एक-एक बदलाव फिर से बोलें, या कार्ड में ठीक करें।");
+      byId("order-review-status").textContent = replyText(reply);
+      say(reply);
     } finally {
       input.disabled = false;
       input.focus();
