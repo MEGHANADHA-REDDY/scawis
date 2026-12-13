@@ -256,11 +256,12 @@ function renderHistory() {
     list.append(...makeRows(fitting.values, garment));
     const reuse = document.createElement("button");
     reuse.type = "button";
-    reuse.textContent = t(garment === "blouse" ? "reuse" : garment === "pants" ? "reusePants" : "reuseShirt");
+    reuse.textContent = t("changeSizes");
     reuse.addEventListener("click", () => {
       if (hasOfflineVoice) primePlayback();
       selectedSavedId = fitting.id;
-      showTurn(requestReuse(fitting));
+      if (orderReview) closeReview();
+      showTurn(copySavedFitting(fitting));
     });
     const edit = document.createElement("button");
     edit.type = "button";
@@ -462,18 +463,13 @@ function orderTurn(transcript) {
 function copySavedFitting(record) {
   editingName = undefined;
   state.garment = record.garment ?? "blouse";
-  state.active = { ...newFitting(state.garment), customer: record.customer ?? "", values: { ...record.values } };
+  state.active = { ...newFitting(state.garment), customer: record.customer ?? "", editingSizes: true, values: { ...record.values } };
   if (record.phone) state.active.phone = record.phone;
   pendingReuse = undefined;
   lookup = undefined;
   selectedSavedId = undefined;
   persist();
-  const name = state.active.customer;
-  return {
-    text: `Copied ${name ? name + "’s" : "the"} measurements into a new draft. Say any measurement you want to change.`,
-    speech: `${name} కొలతలను కొత్త డ్రాఫ్ట్‌లో పెట్టాను. మార్చాల్సిన కొలత చెప్పండి.`,
-    hindi: `${name} के नाप नए ड्राफ़्ट में कॉपी हो गए। जो नाप बदलना है, उसे बोलें।`
-  };
+  return localizedReply("askSizeChanges");
 }
 
 function requestReuse(record) {
@@ -593,6 +589,7 @@ function openJobEditor(fitting, job = null) {
   previewBatch();
   byId("job-dialog").showModal();
   transcript.focus();
+  say(localizedReply("askJobDetails"));
 }
 
 // The fitting's number wins, so a number added later reaches older jobs too.
@@ -609,7 +606,7 @@ function cardLink(group) {
   const url = new URL("card.html", localStorage.getItem("public-card-base") || document.baseURI);
   const card = [group[0].customer, group.map(j => [j.title || t(j.garment), j.quantity || 1,
     j.unitPrice ?? null, j.dueDate || "", fieldsFor(j.garment).filter(f => Number.isFinite(j.values[f.id]))
-      .map(f => [f.label, j.values[f.id]]), j.advance])];
+      .map(f => [f.label, j.values[f.id]])])];
   url.hash = encodeCard(card);
   return url.href;
 }
@@ -706,7 +703,7 @@ function renderJobs() {
       : "Date needed";
     date.textContent = `${t("jobDue")} · ${displayDate}`;
     head.append(title);
-    if (job.unitPrice != null && job.advance != null) {
+    if (job.unitPrice != null) {
       const payment = document.createElement("p");
       payment.textContent = receipt(job);
       head.append(payment);
@@ -868,16 +865,18 @@ function processJobDictation(allowSave = true) {
     if (allowSave) byId("job-editor").requestSubmit();
     return;
   }
-  const parsed = parseJobSpeech(transcript);
+  const notesOnly = transcript.match(/^(?:notes?|instructions?|గమనిక|సూచనలు|नोट|निर्देश)\s*[:：]?\s+(.+)/iu);
+  const parsed = notesOnly ? {notes: notesOnly[1]} : parseJobSpeech(transcript);
   const job = parsed ?? { dueDate: deadline(transcript.replace(/[.!।]+$/u,"")) };
   if (!parsed && !job.dueDate) job.title = transcript;
   if (job?.title) byId("job-title").value = job.title.slice(0, 80);
-  if (parsed || job.dueDate) byId("job-due").value = job.dueDate;
+  if (job.dueDate) byId("job-due").value = job.dueDate;
   if (job?.notes) byId("job-notes").value = job.notes.slice(0, 500);
   const batch = previewBatch();
   const reply = localizedReply(byId("job-due").value ? "jobReview" : "jobDateHelp");
   byId("job-feedback").textContent = replyText(reply);
   field.value = "";
+  if (!batch) say(reply);
   if (batch) {
     const summary = byId("job-batch").textContent;
     say(join3(say3(summary, summary, summary), reply));
@@ -1109,17 +1108,15 @@ function measurementReadback(pieces) {
   return say3(summary("en"), summary("te"), summary("hi"));
 }
 
-function receipt({unitPrice, advance = 0, quantity = 1}) {
-  const total = Number((unitPrice * quantity).toFixed(2));
-  return t("totalPrice") + " ₹" + total + " · " + t("advance") + " ₹" + advance +
-    " · " + t("balance") + " ₹" + Number((total - advance).toFixed(2));
+function receipt({unitPrice, quantity = 1}) {
+  return t("totalPrice") + " ₹" + Number((unitPrice * quantity).toFixed(2));
 }
 
 function reviewPiece(editor) {
   return {
     garment: editor.garment, title: editor.title.value, notes: editor.notes.value,
     quantity: orderReview.existingJob?.quantity || 1, dueDate: editor.dueDate.value,
-    unitPrice: Number(editor.price.value), advance: Number(editor.advance.value),
+    unitPrice: Number(editor.price.value),
     values: Object.fromEntries(Object.entries(editor.values).filter(([, f]) => f.value).map(([k,f]) => [k, Number(f.value)]))
   };
 }
@@ -1154,10 +1151,9 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     const notes = reviewInput(section, t("jobNotes"), piece.notes, { type: "textarea", maxLength: 500 });
     const money = { type: "number", min: "0", max: "1000000", step: "0.01", required: true };
     const price = reviewInput(section, t("piecePrice"), piece.unitPrice ?? defaultPrice(piece.garment), money);
-    const advance = reviewInput(section, t("advance") + " (₹)", piece.advance ?? 0, money);
     section.addEventListener("input", updateReceipt);
     const key = JSON.stringify([piece.garment, fieldsFor(piece.garment).map(f => piece.values[f.id])]);
-    if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, price, advance, values: shared.get(key) };
+    if (shared.has(key)) return { garment: piece.garment, title, dueDate, notes, price, values: shared.get(key) };
     const grid = document.createElement("div");
     grid.className = "review-measurements";
     // The illustration and measurement rows are rendered by the main card.
@@ -1168,7 +1164,7 @@ function openOrderReview({ name, phone, pieces, unclear = [], transcript = "", e
     shared.set(key, values);
     const missing = fieldsFor(piece.garment).filter(f => piece.values[f.id] == null);
     if (missing.length) gaps.push(t(piece.garment) + ": " + missing.map(f => fieldText(f, lang)).join(", "));
-    return { garment: piece.garment, title, dueDate, notes, price, advance, values };
+    return { garment: piece.garment, title, dueDate, notes, price, values };
   });
   const selected = Math.min(orderReview?.selected || 0, editors.length - 1);
   orderReview = { customer, mobile, editors, existingJob, transcript, selected };
@@ -1273,14 +1269,10 @@ byId("order-review-form").addEventListener("submit", event => {
     input.focus();
     return;
   }
-  if (editors.some(e => Number(e.advance.value) > Number(e.price.value) * (existingJob?.quantity || 1))) {
-    say(localizedReply("overpaid"));
-    return;
-  }
   const savedAt = new Date().toISOString();
   const fittings = [];
   const orderId = existingJob?.orderId || crypto.randomUUID();
-  const jobs = editors.map(({ garment, title, dueDate, notes, values, price, advance }) => {
+  const jobs = editors.map(({ garment, title, dueDate, notes, values, price }) => {
     const fitting = {
       ...newFitting(garment),
       customer: name, phone, savedAt,
@@ -1295,7 +1287,6 @@ byId("order-review-form").addEventListener("submit", event => {
     const job = makeJob(fitting, { title: title.value.trim(), dueDate: dueDate.value, notes: notes.value.trim(), transcript });
     job.orderId = orderId;
     job.unitPrice = Number(price.value);
-    job.advance = Number(advance.value);
     if (existingJob) {
       job.id = existingJob.id;
       job.quantity = existingJob.quantity;
@@ -1407,7 +1398,6 @@ async function extractTurn(transcript, active, previousActive, current, correcti
   if (current) pieces.forEach((piece, i) => {
     const old = current.editors[i];
     if (old?.garment === piece.garment) {
-      piece.advance = Number(old.advance.value);
       piece.unitPrice ??= Number(old.price.value);
     }
   });
@@ -1592,6 +1582,12 @@ function localFlow(text) {
 async function submitTurn(transcript) {
   cancelScheduledTurn();
   if (!transcript.trim() || input.disabled) return;
+  if (editingJob && byId("job-dialog").open) {
+    byId("job-transcript").value = transcript;
+    input.value = "";
+    processJobDictation();
+    return;
+  }
   const command = transcript.trim().replace(/[.!।]+$/u,"");
   if (/^(?:undo|go back|వెనక్కి|वापस)$/iu.test(command)) return undoTurn();
   if (/^(?:repeat|say again|మళ్ళీ చెప్పు|మళ్లీ చెప్పు|फिर से बोलो)$/iu.test(command)) {
@@ -1611,6 +1607,30 @@ async function submitTurn(transcript) {
       byId("job-transcript").value = beforeSave;
       processJobDictation();
       return;
+    }
+  }
+  const edited = state.active;
+  if (!orderReview && edited?.editingSizes && !edited.savedAt) {
+    if (beforeSave) {
+      const updates = spokenSizes(beforeSave, edited.garment, edited.values);
+      if (updates) {
+        Object.assign(edited.values, updates);
+        persist();
+        if (!shouldSave) {
+          const changes = fieldsFor(edited.garment).filter(f => f.id in updates)
+            .map(f => fieldText(f, lang) + " " + updates[f.id]).join(", ");
+          return showTurn(say3("Changed " + changes + " inches. Save this fitting?",
+            changes + " అంగుళాలకు మార్చాను. సేవ్ చేయాలా?", changes + " इंच कर दिया। नाप सेव करूँ?"));
+        }
+      } else if (!isCardQuestion(transcript) && !readPhone(beforeSave) && !renameByVoice(beforeSave)) {
+        return showTurn(localizedReply("askSizeChanges"));
+      } else if (!isCardQuestion(transcript) && !readPhone(beforeSave)) return;
+    }
+    if (shouldSave) {
+      const reply = runTurn(edited, "done", lang);
+      if (edited.savedAt) delete edited.editingSizes;
+      persistFitting();
+      return showTurn(reply);
     }
   }
   if (renameByVoice(beforeSave.replace(/[,;]\s*$/u, ""))) {

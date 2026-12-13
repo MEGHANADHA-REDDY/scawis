@@ -47,10 +47,8 @@ try {
   add(invoice, "p", "Billed to " + name);
   const money = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR", minimumFractionDigits:2});
   let total = 0;
-  let paid = 0;
   let priced = true;
-  for (const [title, quantity, price, due, values, advance = 0] of pieces) {
-    paid += Math.round(advance * 100);
+  for (const [title, quantity, price, due, values] of pieces) {
     const group = add(content, "article", "");
     group.className = "measure-group";
     add(group, "h3", title);
@@ -78,8 +76,5 @@ try {
   sum.className = "total";
   add(sum, "span", "Invoice total");
   add(sum, "span", priced ? money.format(total / 100) : "Price pending");
-  if (paid && priced) {
-    add(invoice, "p", "Advance paid · " + money.format(paid / 100));
-    add(invoice, "strong", "Balance due · " + money.format((total - paid) / 100));
-  }
+
 } catch { root.textContent = "This card link is incomplete. Ask your tailor to share it again."; }
